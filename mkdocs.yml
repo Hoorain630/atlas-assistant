@@ -19,6 +19,7 @@ nav:
   - Reports:
       - Foundation Completion: reports/foundation-completion-report.md
       - Runtime Core Completion: reports/runtime-core-completion-report.md
+      - Runtime Core Architecture Review: reports/runtime-core-architecture-review.md
 
 markdown_extensions:
   - admonition
