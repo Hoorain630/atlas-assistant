@@ -60,6 +60,15 @@ class DatabaseError(AtlasError):
     user_message = "Atlas local storage is unavailable."
 
 
+class ExecutionError(AtlasError):
+    """Runtime/execution-core failure.
+
+    Invalid instruction, capability conflict, or pipeline misuse.
+    """
+
+    user_message = "Atlas could not carry out that action."
+
+
 def install_global_exception_handlers(logger: logging.Logger) -> None:
     """Route otherwise-unhandled exceptions into the Atlas log.
 

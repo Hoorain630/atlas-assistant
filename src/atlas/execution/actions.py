@@ -27,6 +27,9 @@ from atlas.execution.permissions import PermissionClass
 ACTION_TYPE_PATTERN = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$"
 """Valid action types: ``delete_file``, ``run_workflow``, ``spotify.play`` ..."""
 
+AIS_VERSION = 1
+"""Current schema version of the Atlas Instruction Set (see atlas.execution.ais)."""
+
 
 class ActionPriority(IntEnum):
     """Scheduling priority of an action (interactive work outranks background)."""
@@ -92,3 +95,11 @@ class Action(BaseModel):
     action_id: str = Field(default_factory=_new_id, description="Unique id of this action.")
     timestamp: datetime = Field(default_factory=_utc_now, description="UTC creation time.")
     priority: ActionPriority = ActionPriority.NORMAL
+    ais_version: int = Field(
+        default=AIS_VERSION,
+        ge=1,
+        description=(
+            "Atlas Instruction Set schema version this instruction was produced "
+            "against; lets the runtime accept/migrate older instructions safely."
+        ),
+    )

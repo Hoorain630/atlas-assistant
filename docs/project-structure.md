@@ -23,9 +23,13 @@ Atlas/
 │   ├── database/           #   SQLite engine + schema-version bootstrap
 │   ├── services/           #   feature services (Phase 2+)
 │   ├── utils/              #   small dependency-free helpers
-│   ├── execution/          #   Action DSL + gateway/permission/verifier/
-│   │                       #   registry/policy/audit contracts (models live,
-│   │                       #   services TODO) — see docs/architecture/
+│   ├── execution/          #   AIS/Action DSL + gateway/permission/verifier/
+│   │                       #   registry/policy/audit CONTRACTS
+│   ├── runtime/            #   IMPLEMENTED execution core: runtime manager,
+│   │                       #   gateway, capability registry, permission/
+│   │                       #   policy/confirmation engines, hash-chained
+│   │                       #   audit (data/audit.db), background tasks
+│   │                       #   — see docs/architecture/runtime-core.md
 │   ├── providers/          #   External integrations behind protocols:
 │   │                       #   ai (OpenAI), stt+tts (Cartesia), browser
 │   │                       #   (Playwright), ocr (EasyOCR), vision (OpenCV),

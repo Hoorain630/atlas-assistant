@@ -23,4 +23,10 @@ plugins:
   autoload: false          # plugins are discovered but not loaded until explicitly requested
 
 database:
-  path: data/atlas.db
+  path: data/atlas.db          # audit store lives alongside as audit.db
+
+runtime:
+  confirmation_provider: deny  # deny (headless fail-closed) | cli (console prompt)
+  confirmation_timeout_seconds: 60
+  execution_timeout_seconds: 30
+  policy_file: config/policies/rules.yaml   # optional; absent = no extra rules

@@ -26,6 +26,8 @@ from atlas.events.envelope import Event
 from atlas.interfaces.service import Service
 from atlas.models.health import HealthState
 from atlas.plugins.manager import PluginManager
+from atlas.runtime.background import BackgroundTaskManager
+from atlas.runtime.manager import AtlasRuntime
 
 
 class AtlasApplication:
@@ -135,17 +137,26 @@ class AtlasApplication:
         )
         container.register_factory(Database, lambda c: Database(self._settings.database))
         container.register_factory(
+            AtlasRuntime, lambda c: AtlasRuntime(self._settings, c.resolve(EventBus))
+        )
+        container.register_factory(
+            BackgroundTaskManager, lambda c: BackgroundTaskManager(c.resolve(EventBus))
+        )
+        container.register_factory(
             PluginManager,
             lambda c: PluginManager(self._settings.plugins, c.resolve(EventBus)),
         )
         container.register_factory(HealthService, lambda c: HealthService())
-        # TODO(Phase 2+): voice pipeline, AI providers, memory, automation, and
-        # Windows integration services register here, each behind its interface.
+        # TODO(Phase 2+): voice pipeline, AI providers, memory, and Windows
+        # integration services register here, each behind its interface;
+        # plugins bind their capabilities to the runtime's gateway.
 
         health = container.resolve(HealthService)
         ordered: list[Service] = [
             container.resolve(EventBus),
             container.resolve(Database),
+            container.resolve(AtlasRuntime),
+            container.resolve(BackgroundTaskManager),
             container.resolve(PluginManager),
         ]
         for service in ordered:

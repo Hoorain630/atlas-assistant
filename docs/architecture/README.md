@@ -38,7 +38,8 @@ Dependency rules (enforced by review; import-linter contracts planned):
 
 | Package | Responsibility | Status |
 |---|---|---|
-| `atlas/execution/` | Universal Action Model + all execution-path contracts: gateway, permissions (SAFE/MODERATE/DANGEROUS), verifier, capability registry, policy engine, hash-chained audit | **Models & protocols implemented; services TODO** |
+| `atlas/execution/` | Universal Action Model / AIS + all execution-path contracts: gateway, permissions (SAFE/MODERATE/DANGEROUS/CRITICAL), verifier, capability registry, policy engine, audit | **Contracts + AIS implemented** |
+| `atlas/runtime/` | **Implemented** execution core: runtime manager, gateway pipeline, multi-provider capability registry, permission/policy/confirmation engines, hash-chained audit store, background tasks (see [runtime-core.md](runtime-core.md)) | **Implemented & tested** |
 | `atlas/providers/` | Common `Provider` contract + per-kind protocols (AI, STT, TTS, browser, OCR, vision, storage). OpenAI → `ai/`; Cartesia → `stt/` **and** `tts/`; Playwright → `browser/`; EasyOCR → `ocr/`; OpenCV → `vision/`; ChromaDB → `storage/` | **Protocols & models implemented; adapters TODO** |
 | `atlas/agents/` | Declarative `AgentSpec` + typed `AgentTask`/`AgentResult`; subpackages per role (planner, conversation, memory, vision, browser, automation, research, reasoning) | **Contracts implemented; runtime TODO** |
 | `atlas/prompts/` | Versioned Markdown prompt packs per agent role (format spec in its README) | **Structure & format spec; packs land with agents** |

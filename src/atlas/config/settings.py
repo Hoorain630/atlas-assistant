@@ -63,6 +63,22 @@ class DatabaseSettings(BaseModel):
     path: Path = Path("data/atlas.db")
 
 
+class RuntimeSettings(BaseModel):
+    """Runtime & execution core behavior."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    confirmation_provider: Literal["deny", "cli"] = "deny"
+    """Confirmation surface: 'deny' (headless fail-closed default) or 'cli'
+    (console prompt, for development/testing). Voice/GUI providers register
+    programmatically in later phases."""
+
+    confirmation_timeout_seconds: float = Field(default=60.0, gt=0)
+    execution_timeout_seconds: float = Field(default=30.0, gt=0)
+    policy_file: Path = Path("config/policies/rules.yaml")
+    """Declarative policy rules (optional file; missing means no extra rules)."""
+
+
 class AtlasSettings(BaseModel):
     """Root settings object assembled by :func:`atlas.config.loader.load_settings`."""
 
@@ -73,3 +89,4 @@ class AtlasSettings(BaseModel):
     events: EventBusSettings = Field(default_factory=EventBusSettings)
     plugins: PluginSettings = Field(default_factory=PluginSettings)
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
+    runtime: RuntimeSettings = Field(default_factory=RuntimeSettings)

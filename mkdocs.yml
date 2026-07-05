@@ -13,10 +13,12 @@ nav:
   - Architecture:
       - Layer Guide: architecture/README.md
       - Execution Pipeline: architecture/execution-pipeline.md
+      - Runtime & Execution Core: architecture/runtime-core.md
       - Action DSL: architecture/action-dsl.md
       - Migration Notes & Roadmap: architecture/migration-notes.md
   - Reports:
       - Foundation Completion: reports/foundation-completion-report.md
+      - Runtime Core Completion: reports/runtime-core-completion-report.md
 
 markdown_extensions:
   - admonition

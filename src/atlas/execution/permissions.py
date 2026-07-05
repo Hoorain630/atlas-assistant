@@ -18,7 +18,12 @@ if TYPE_CHECKING:
 
 
 class PermissionClass(StrEnum):
-    """Severity classification of an action (charter §9.1)."""
+    """Severity classification of an action (charter §9.1).
+
+    Aliases: ``CONFIRMATION_REQUIRED`` is the runtime-facing name for
+    ``MODERATE`` and ``HIGH_RISK`` for ``DANGEROUS`` — same members, both
+    spellings are valid everywhere.
+    """
 
     SAFE = "safe"
     """Executes silently, lightweight audit. E.g. open app, read file, search."""
@@ -26,14 +31,56 @@ class PermissionClass(StrEnum):
     MODERATE = "moderate"
     """Single confirmation (or standing grant). E.g. move file, send email."""
 
+    CONFIRMATION_REQUIRED = "moderate"
+    """Alias of MODERATE."""
+
     DANGEROUS = "dangerous"
     """Explicit confirmation naming exact targets; never auto-granted.
-    E.g. delete, shutdown, shell, registry, install."""
+    E.g. delete, shutdown, shell, install."""
+
+    HIGH_RISK = "dangerous"
+    """Alias of DANGEROUS."""
+
+    CRITICAL = "critical"
+    """Strictest tier: admin elevation, registry edits, irreversible system
+    changes. Declaration-only — policy escalation caps at DANGEROUS and can
+    never *create* CRITICAL; a capability must declare it. No standing
+    grants, ever."""
 
     def escalated(self) -> PermissionClass:
-        """Return the next-stricter class (DANGEROUS escalates to itself)."""
+        """Return the next-stricter class on the escalation ladder.
+
+        The ladder caps at DANGEROUS: CRITICAL is reserved for explicitly
+        declared capabilities and is never reachable via escalation
+        (CRITICAL itself escalates to itself).
+        """
+        if self is PermissionClass.CRITICAL:
+            return PermissionClass.CRITICAL
         order = (PermissionClass.SAFE, PermissionClass.MODERATE, PermissionClass.DANGEROUS)
         return order[min(order.index(self) + 1, len(order) - 1)]
+
+    @property
+    def rank(self) -> int:
+        """Numeric strictness for comparisons (SAFE=0 ... CRITICAL=3)."""
+        return _RANK[self]
+
+    @property
+    def requires_confirmation(self) -> bool:
+        """True for every class above SAFE."""
+        return self is not PermissionClass.SAFE
+
+
+_RANK: dict[PermissionClass, int] = {
+    PermissionClass.SAFE: 0,
+    PermissionClass.MODERATE: 1,
+    PermissionClass.DANGEROUS: 2,
+    PermissionClass.CRITICAL: 3,
+}
+
+
+def strictest(first: PermissionClass, second: PermissionClass) -> PermissionClass:
+    """Return the stricter of two classes (used to merge declared vs requested)."""
+    return first if first.rank >= second.rank else second
 
 
 class PermissionDecision(StrEnum):

@@ -12,11 +12,14 @@
       "type": "integer"
     },
     "PermissionClass": {
-      "description": "Severity classification of an action (charter \u00a79.1).",
+      "description": "Severity classification of an action (charter \u00a79.1).\n\nAliases: ``CONFIRMATION_REQUIRED`` is the runtime-facing name for\n``MODERATE`` and ``HIGH_RISK`` for ``DANGEROUS`` \u2014 same members, both\nspellings are valid everywhere.",
       "enum": [
         "safe",
         "moderate",
-        "dangerous"
+        "moderate",
+        "dangerous",
+        "dangerous",
+        "critical"
       ],
       "title": "PermissionClass",
       "type": "string"
@@ -87,6 +90,13 @@
     "priority": {
       "$ref": "#/$defs/ActionPriority",
       "default": 10
+    },
+    "ais_version": {
+      "default": 1,
+      "description": "Atlas Instruction Set schema version this instruction was produced against; lets the runtime accept/migrate older instructions safely.",
+      "minimum": 1,
+      "title": "Ais Version",
+      "type": "integer"
     }
   },
   "required": [
