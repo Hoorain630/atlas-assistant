@@ -23,14 +23,29 @@ Atlas/
 │   ├── database/           #   SQLite engine + schema-version bootstrap
 │   ├── services/           #   feature services (Phase 2+)
 │   ├── utils/              #   small dependency-free helpers
-│   ├── ai/                 #   [Phase 2+] providers, planner, reasoning
-│   ├── voice/              #   [Phase 2+] audio pipeline, STT/TTS
-│   ├── memory/             #   [Phase 2+] ChromaDB memory + RAG
-│   ├── automation/         #   [Phase 2+] workflows, scheduler
+│   ├── execution/          #   Action DSL + gateway/permission/verifier/
+│   │                       #   registry/policy/audit contracts (models live,
+│   │                       #   services TODO) — see docs/architecture/
+│   ├── providers/          #   External integrations behind protocols:
+│   │                       #   ai (OpenAI), stt+tts (Cartesia), browser
+│   │                       #   (Playwright), ocr (EasyOCR), vision (OpenCV),
+│   │                       #   storage (ChromaDB)
+│   ├── agents/             #   AgentSpec/Task/Result contracts + role
+│   │                       #   packages (planner, reasoning, research, ...)
+│   ├── prompts/            #   Markdown prompt packs (data — never in .py)
+│   ├── workflows/          #   Declarative YAML workflow definitions (spec)
+│   ├── security/           #   [future] permission mgr, audit, encryption,
+│   │                       #   sandbox, policy services
+│   ├── telemetry/          #   [future] metrics, startup timing, CPU/RAM
+│   ├── api/                #   [future] local REST / WebSocket / IPC
+│   ├── ai/                 #   [Phase 2+] intent, planner, reasoning features
+│   ├── voice/              #   [Phase 2+] audio pipeline (consumes providers/)
+│   ├── memory/             #   [Phase 2+] memory pipelines (consumes storage)
+│   ├── automation/         #   [Phase 2+] workflow engine, scheduler
 │   ├── system/             #   [Phase 2+] Windows integration
-│   ├── vision/             #   [Phase 3+] OCR, screen analysis
-│   ├── web/                #   [Phase 2+] Playwright browser automation
-│   └── ui/                 #   [Phase 2+] tray, local API for dashboard
+│   ├── vision/             #   [Phase 3+] screen analysis features
+│   ├── web/                #   [Phase 2+] browser features
+│   └── ui/                 #   [Phase 2+] tray, dashboard client
 ├── plugins/                # Installed/first-party plugin directories
 │                           # (each contains plugin.yaml + code)
 ├── tests/

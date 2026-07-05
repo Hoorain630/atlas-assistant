@@ -10,6 +10,13 @@ nav:
   - Setup: setup.md
   - Development Guide: development.md
   - Project Structure: project-structure.md
+  - Architecture:
+      - Layer Guide: architecture/README.md
+      - Execution Pipeline: architecture/execution-pipeline.md
+      - Action DSL: architecture/action-dsl.md
+      - Migration Notes & Roadmap: architecture/migration-notes.md
+  - Reports:
+      - Foundation Completion: reports/foundation-completion-report.md
 
 markdown_extensions:
   - admonition
