@@ -1,0 +1,18 @@
+site_name: Atlas Documentation
+site_description: AI Operating System Companion for Windows — developer documentation
+repo_url: ""
+
+theme:
+  name: material
+
+nav:
+  - Home: index.md
+  - Setup: setup.md
+  - Development Guide: development.md
+  - Project Structure: project-structure.md
+
+markdown_extensions:
+  - admonition
+  - pymdownx.superfences
+  - toc:
+      permalink: true

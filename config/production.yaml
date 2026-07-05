@@ -1,0 +1,5 @@
+# Production overrides — merged on top of default.yaml when ATLAS_ENV=production.
+
+logging:
+  level: INFO
+  structured_file: true

@@ -1,0 +1,26 @@
+# Atlas base configuration — shipped defaults (lowest layer).
+# Layering: default.yaml -> <environment>.yaml -> environment variables (ATLAS__SECTION__KEY).
+# NO SECRETS in this file, ever. Secrets live in the environment / .env (git-ignored).
+
+app:
+  name: Atlas
+
+logging:
+  level: INFO
+  directory: logs
+  console: true
+  file: true
+  structured_file: true   # file logs are single-line JSON; console stays human-readable
+  max_bytes: 5242880      # 5 MB per file before rotation
+  backup_count: 5
+
+events:
+  error_topic: system.error
+
+plugins:
+  directories:
+    - plugins
+  autoload: false          # plugins are discovered but not loaded until explicitly requested
+
+database:
+  path: data/atlas.db

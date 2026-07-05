@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+
+# Tooling caches
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Secrets — never commit real environment files
+.env
+.env.*
+!.env.example
+
+# Runtime artifacts
+logs/*
+!logs/.gitkeep
+data/*
+!data/.gitkeep
+
+# uv — note: uv.lock IS committed (reproducible installs); do not ignore it
+
+# Editors
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+
+# OS
+Thumbs.db
+Desktop.ini
