@@ -1,0 +1,208 @@
+"""Typed application settings.
+
+Configuration is layered; highest priority wins:
+
+1. explicit keyword overrides passed to :func:`load_settings` (CLI flags)
+2. environment variables (``ASSISTANT_*``, nested keys via ``__``)
+3. the ``.env`` file in the working directory
+4. the selected named profile in ``config/config.yaml``
+5. the ``defaults`` section of ``config/config.yaml``
+6. field defaults declared on the models below
+
+Profiles let one machine hold multiple named setups (e.g. ``default``,
+``dev``, ``quiet``); a profile is a partial document deep-merged over
+``defaults``.
+"""
+
+from __future__ import annotations
+
+import os
+from contextvars import ContextVar
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
+
+from assistant.core.errors import ConfigurationError
+
+DEFAULT_CONFIG_PATH = Path("config") / "config.yaml"
+
+_LOG_LEVELS = frozenset({"TRACE", "DEBUG", "INFO", "SUCCESS", "WARNING", "ERROR", "CRITICAL"})
+
+# Carries the merged YAML document to the settings source during construction.
+# A ContextVar (rather than a module global) keeps concurrent loads isolated.
+_yaml_layer: ContextVar[dict[str, Any] | None] = ContextVar("assistant_yaml_layer", default=None)
+
+
+class LoggingSettings(BaseModel):
+    """Sink configuration for :mod:`assistant.core.logging`."""
+
+    level: str = "INFO"
+    directory: Path = Path("logs")
+    rotation: str = "10 MB"
+    retention: str = "14 days"
+
+    @field_validator("level", mode="before")
+    @classmethod
+    def _normalize_level(cls, value: object) -> str:
+        level = str(value).upper()
+        if level not in _LOG_LEVELS:
+            raise ValueError(f"unknown log level {value!r}; expected one of {sorted(_LOG_LEVELS)}")
+        return level
+
+
+class UserSettings(BaseModel):
+    """Facts about the person the assistant is serving."""
+
+    display_name: str = "there"
+    locale: str = "en-US"
+
+
+class AppSettings(BaseSettings):
+    """Root settings object, injected everywhere via the container."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="ASSISTANT_",
+        env_nested_delimiter="__",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="forbid",
+    )
+
+    app_name: str = "Atlas"
+    profile: str = "default"
+    debug: bool = False
+    data_dir: Path = Path("data")
+    logging: LoggingSettings = Field(default_factory=LoggingSettings)
+    user: UserSettings = Field(default_factory=UserSettings)
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        # Order defines priority (first wins). The YAML layer sits below
+        # env vars so `ASSISTANT_DEBUG=true` beats any profile value.
+        return (
+            init_settings,
+            env_settings,
+            dotenv_settings,
+            _YamlLayerSource(settings_cls),
+            file_secret_settings,
+        )
+
+
+class _YamlLayerSource(PydanticBaseSettingsSource):
+    """Settings source fed from the merged YAML document in :data:`_yaml_layer`."""
+
+    def get_field_value(self, field: Any, field_name: str) -> tuple[Any, str, bool]:
+        data = _yaml_layer.get() or {}
+        return data.get(field_name), field_name, False
+
+    def __call__(self) -> dict[str, Any]:
+        return dict(_yaml_layer.get() or {})
+
+
+def load_settings(
+    profile: str | None = None,
+    config_path: Path | None = None,
+    **overrides: Any,
+) -> AppSettings:
+    """Load, merge, and validate settings for the given profile.
+
+    Args:
+        profile: Profile name to select. Falls back to ``ASSISTANT_PROFILE``,
+            then the file's ``active_profile`` key, then ``"default"``.
+        config_path: YAML file location. Defaults to ``ASSISTANT_CONFIG_FILE``
+            or ``config/config.yaml``. A missing file is not an error - Atlas
+            runs on defaults + environment.
+        **overrides: Highest-priority field overrides (used for CLI flags).
+
+    Raises:
+        ConfigurationError: On unreadable/malformed YAML, an unknown profile,
+            or values that fail validation.
+    """
+    path = config_path or Path(os.environ.get("ASSISTANT_CONFIG_FILE", str(DEFAULT_CONFIG_PATH)))
+    document = _read_config_file(path)
+
+    selected = (
+        profile
+        or os.environ.get("ASSISTANT_PROFILE")
+        or str(document.get("active_profile") or "")
+        or "default"
+    )
+    merged = _merge_profile(document, selected, source=path)
+    merged["profile"] = selected
+
+    token = _yaml_layer.set(merged)
+    try:
+        return AppSettings(**overrides)
+    except ValidationError as exc:
+        raise ConfigurationError(
+            f"invalid configuration for profile {selected!r} (from {path}): {exc}"
+        ) from exc
+    finally:
+        _yaml_layer.reset(token)
+
+
+def _read_config_file(path: Path) -> dict[str, Any]:
+    """Parse the YAML config file into a mapping; ``{}`` if the file is absent."""
+    if not path.exists():
+        return {}
+    try:
+        loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise ConfigurationError(f"cannot read config file {path}: {exc}") from exc
+    except yaml.YAMLError as exc:
+        raise ConfigurationError(f"config file {path} is not valid YAML: {exc}") from exc
+    if loaded is None:
+        return {}
+    if not isinstance(loaded, dict):
+        raise ConfigurationError(f"config file {path} must contain a mapping at the top level")
+    return loaded
+
+
+def _merge_profile(document: dict[str, Any], profile: str, *, source: Path) -> dict[str, Any]:
+    """Deep-merge the named profile over the ``defaults`` section."""
+    defaults = document.get("defaults") or {}
+    profiles = document.get("profiles") or {}
+    if not isinstance(defaults, dict):
+        raise ConfigurationError(f"'defaults' in {source} must be a mapping")
+    if not isinstance(profiles, dict):
+        raise ConfigurationError(f"'profiles' in {source} must be a mapping of name -> overrides")
+
+    if profile not in profiles:
+        if profile != "default":
+            available = ", ".join(sorted(profiles)) or "(none defined)"
+            raise ConfigurationError(
+                f"unknown profile {profile!r} in {source}; available profiles: {available}"
+            )
+        overlay: dict[str, Any] = {}
+    else:
+        overlay = profiles[profile] or {}
+        if not isinstance(overlay, dict):
+            raise ConfigurationError(f"profile {profile!r} in {source} must be a mapping")
+
+    return _deep_merge(defaults, overlay)
+
+
+def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    """Return a new dict with ``override`` recursively merged over ``base``."""
+    merged = dict(base)
+    for key, value in override.items():
+        existing = merged.get(key)
+        if isinstance(value, dict) and isinstance(existing, dict):
+            merged[key] = _deep_merge(existing, value)
+        else:
+            merged[key] = value
+    return merged

@@ -1,0 +1,40 @@
+# Atlas configuration.
+#
+# Layering (lowest to highest priority):
+#   1. code defaults (src/assistant/core/config.py)
+#   2. `defaults` below
+#   3. the selected profile below (deep-merged over defaults)
+#   4. .env file / environment variables (ASSISTANT_*, nested via `__`)
+#   5. explicit CLI flags (--profile, --debug)
+#
+# Select a profile with `--profile <name>`, ASSISTANT_PROFILE, or `active_profile`.
+
+active_profile: default
+
+defaults:
+  app_name: Atlas
+  debug: false
+  data_dir: data
+  logging:
+    level: INFO
+    directory: logs
+    rotation: 10 MB
+    retention: 14 days
+  user:
+    display_name: Hoorain
+    locale: en-US
+
+profiles:
+  # Everyday use - inherits defaults unchanged.
+  default: {}
+
+  # Development: verbose logging and exception diagnostics.
+  dev:
+    debug: true
+    logging:
+      level: DEBUG
+
+  # Demos / screen shares: warnings and errors only.
+  quiet:
+    logging:
+      level: WARNING

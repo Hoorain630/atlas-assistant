@@ -1,4 +1,0 @@
-# Development overrides — merged on top of default.yaml when ATLAS_ENV=development.
-
-logging:
-  level: DEBUG
