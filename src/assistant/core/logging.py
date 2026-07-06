@@ -47,9 +47,17 @@ class InterceptHandler(logging.Handler):
         logger.opt(depth=depth, exception=record.exc_info).log(level, record.getMessage())
 
 
-def configure_logging(settings: AppSettings) -> None:
-    """Replace all Loguru sinks according to *settings*. Idempotent."""
-    console_level = "DEBUG" if settings.debug else settings.logging.level
+def configure_logging(settings: AppSettings, *, console_level: str | None = None) -> None:
+    """Replace all Loguru sinks according to *settings*. Idempotent.
+
+    Args:
+        settings: Source of levels, paths, and rotation policy.
+        console_level: Overrides the console sink level only (the file sink
+            always captures DEBUG). Used by surfaces that own the terminal,
+            e.g. the chat REPL keeps the console at WARNING.
+    """
+    if console_level is None:
+        console_level = "DEBUG" if settings.debug else settings.logging.level
 
     logger.remove()
     logger.add(

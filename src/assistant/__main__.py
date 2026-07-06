@@ -1,7 +1,10 @@
 """Entry point: ``python -m assistant`` (or the ``assistant`` script).
 
-Boots the container, prints a startup banner, publishes ``AppStarted``, and
-runs until interrupted (Ctrl+C / SIGTERM / SIGBREAK), then shuts down cleanly.
+Subcommands:
+
+- ``run`` (default): boot, print the banner, and run until interrupted.
+- ``chat``: interactive terminal chat streaming replies from the configured
+  LLM provider (``--provider`` overrides ``llm.default`` per session).
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from assistant import __version__
 from assistant.core.container import Container
 from assistant.core.errors import ConfigurationError, EventBusError
 from assistant.core.events import AppStarted, AppStopping
+from assistant.ui.console import run_console_chat
 
 _BANNER = r"""
     ___   __  __
@@ -30,45 +34,72 @@ _BANNER = r"""
 /_/  |_|\__/_/\__,_/____/
 """
 
+_MAIN_PARSER_ONLY = frozenset({"-h", "--help", "--version"})
+
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Console entry point. Returns a process exit code."""
-    args = _parse_args(argv)
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    # `run` is the default subcommand: `assistant -p dev` == `assistant run -p dev`.
+    if not arguments or (
+        arguments[0].startswith("-") and arguments[0] not in _MAIN_PARSER_ONLY
+    ):
+        arguments = ["run", *arguments]
+
+    args = _parse_args(arguments)
     try:
-        asyncio.run(_run(profile=args.profile, debug=args.debug))
+        if args.command == "chat":
+            asyncio.run(_run_chat(profile=args.profile, debug=args.debug, provider=args.provider))
+        else:
+            asyncio.run(_run_service(profile=args.profile, debug=args.debug))
     except ConfigurationError as exc:
         # Logging may not be configured yet when this is raised - use stderr.
         print(f"assistant: configuration error: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
-        # Raised only if the interrupt lands before our signal handler is in
-        # place; treated as a normal, user-requested exit.
+        # Ctrl+C before signal handlers are installed, or during chat input;
+        # treated as a normal, user-requested exit.
         return 0
     return 0
 
 
-def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        prog="assistant",
-        description="Atlas - a modular, local-first Windows AI assistant.",
-    )
-    parser.add_argument(
+def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument(
         "-p",
         "--profile",
         default=None,
         help="named profile from config/config.yaml (default: active_profile or 'default')",
     )
-    parser.add_argument(
+    common.add_argument(
         "--debug",
         action="store_true",
         default=None,
         help="force debug mode: verbose logging and exception diagnostics",
     )
+
+    parser = argparse.ArgumentParser(
+        prog="assistant",
+        description="Atlas - a modular, local-first Windows AI assistant.",
+    )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    subcommands = parser.add_subparsers(dest="command", required=True)
+
+    subcommands.add_parser(
+        "run", parents=[common], help="run the assistant service (default subcommand)"
+    )
+    chat = subcommands.add_parser(
+        "chat", parents=[common], help="interactive terminal chat with streaming replies"
+    )
+    chat.add_argument(
+        "--provider",
+        default=None,
+        help="LLM provider name from llm.providers in config (default: llm.default)",
+    )
     return parser.parse_args(argv)
 
 
-async def _run(*, profile: str | None, debug: bool | None) -> None:
+async def _run_service(*, profile: str | None, debug: bool | None) -> None:
     """Boot, announce readiness, wait for a stop signal, shut down."""
     container = await Container.create(profile=profile, debug=debug)
     settings = container.settings
@@ -102,6 +133,18 @@ async def _run(*, profile: str | None, debug: bool | None) -> None:
             await container.bus.publish(AppStopping(reason="signal"))
         await container.aclose()
         logger.info("Goodbye.")
+
+
+async def _run_chat(*, profile: str | None, debug: bool | None, provider: str | None) -> None:
+    """Boot the container and hand the terminal to the chat REPL."""
+    container = await Container.create(profile=profile, debug=debug, quiet_console=True)
+    try:
+        await run_console_chat(container, provider=provider)
+    finally:
+        # Suppressed: a hard Ctrl+C cancels this task; the process is exiting
+        # anyway, so an interrupted close must not mask the real cause.
+        with contextlib.suppress(asyncio.CancelledError):
+            await container.aclose()
 
 
 def _install_signal_handlers(stop: asyncio.Event) -> None:

@@ -3,7 +3,10 @@
 Deliberately *not* a DI framework. Services are constructed explicitly, in
 dependency order, in :meth:`Container.create`; everything else receives its
 dependencies as constructor arguments. Tests wire fakes by calling
-``Container(settings=..., bus=...)`` directly.
+``Container(settings=..., bus=..., llm=...)`` directly.
+
+This module is the one sanctioned exception to "core imports nothing from
+``assistant.*``" - a composition root wires every layer by definition.
 """
 
 from __future__ import annotations
@@ -19,14 +22,16 @@ from assistant.core.logging import (
     install_asyncio_exception_handler,
     install_crash_handlers,
 )
+from assistant.llm.router import ModelRouter
 
 
 class Container:
-    """Holds the wired core services: settings, logging, and the event bus."""
+    """Holds the wired core services: settings, logging, event bus, LLM router."""
 
-    def __init__(self, *, settings: AppSettings, bus: EventBus) -> None:
+    def __init__(self, *, settings: AppSettings, bus: EventBus, llm: ModelRouter) -> None:
         self.settings = settings
         self.bus = bus
+        self.llm = llm
         self._closed = False
 
     @classmethod
@@ -35,6 +40,7 @@ class Container:
         *,
         profile: str | None = None,
         debug: bool | None = None,
+        quiet_console: bool = False,
     ) -> Container:
         """Build the container inside a running event loop.
 
@@ -46,6 +52,9 @@ class Container:
             profile: Named profile from ``config/config.yaml``; ``None`` uses
                 the environment / file default.
             debug: Force debug mode on/off; ``None`` defers to configuration.
+            quiet_console: Keep the console sink at WARNING (unless debug is
+                on) for surfaces that own the terminal, like the chat REPL.
+                The file sink still captures everything.
 
         Raises:
             ConfigurationError: If configuration cannot be loaded or is invalid.
@@ -55,22 +64,25 @@ class Container:
         else:
             settings = load_settings(profile=profile, debug=debug)
 
-        configure_logging(settings)
+        console_level = "WARNING" if quiet_console and not settings.debug else None
+        configure_logging(settings, console_level=console_level)
         install_crash_handlers()
         install_asyncio_exception_handler(asyncio.get_running_loop())
 
         settings.data_dir.mkdir(parents=True, exist_ok=True)
 
         bus = EventBus()
+        llm = ModelRouter(settings=settings.llm, bus=bus)
         logger.debug(
             "Container created (profile={}, debug={})", settings.profile, settings.debug
         )
-        return cls(settings=settings, bus=bus)
+        return cls(settings=settings, bus=bus, llm=llm)
 
     async def aclose(self) -> None:
         """Shut down owned services in reverse construction order. Idempotent."""
         if self._closed:
             return
         self._closed = True
+        await self.llm.aclose()
         await self.bus.aclose()
         logger.debug("Container closed")

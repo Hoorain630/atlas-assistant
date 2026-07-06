@@ -19,10 +19,10 @@ from __future__ import annotations
 import os
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -64,6 +64,49 @@ class UserSettings(BaseModel):
     locale: str = "en-US"
 
 
+class LLMProviderSettings(BaseModel):
+    """One entry under ``llm.providers``.
+
+    ``type`` selects the adapter; the rest parameterizes it. Providers that
+    speak the OpenAI wire format (Groq, OpenRouter, Ollama, LM Studio) are
+    ``openai_compat`` entries with a ``base_url`` - config, not code.
+    """
+
+    type: Literal["anthropic", "openai_compat"]
+    model: str
+    api_key_env: str | None = None
+    base_url: str | None = None
+    max_tokens: int = Field(default=8192, ge=1)
+    stream_usage: bool = True  # openai_compat only: request a usage chunk when streaming
+
+
+def _default_llm_providers() -> dict[str, LLMProviderSettings]:
+    return {
+        "anthropic": LLMProviderSettings(
+            type="anthropic", model="claude-opus-4-8", api_key_env="ANTHROPIC_API_KEY"
+        ),
+        "openai": LLMProviderSettings(
+            type="openai_compat", model="gpt-4o", api_key_env="OPENAI_API_KEY"
+        ),
+    }
+
+
+class LLMSettings(BaseModel):
+    """The ``llm`` configuration section."""
+
+    default: str = "anthropic"
+    providers: dict[str, LLMProviderSettings] = Field(default_factory=_default_llm_providers)
+
+    @model_validator(mode="after")
+    def _default_must_exist(self) -> LLMSettings:
+        if self.default not in self.providers:
+            available = ", ".join(sorted(self.providers)) or "(none)"
+            raise ValueError(
+                f"llm.default is {self.default!r} but configured providers are: {available}"
+            )
+        return self
+
+
 class AppSettings(BaseSettings):
     """Root settings object, injected everywhere via the container."""
 
@@ -81,6 +124,7 @@ class AppSettings(BaseSettings):
     data_dir: Path = Path("data")
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
     user: UserSettings = Field(default_factory=UserSettings)
+    llm: LLMSettings = Field(default_factory=LLMSettings)
 
     @classmethod
     def settings_customise_sources(

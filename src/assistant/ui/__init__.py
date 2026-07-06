@@ -1,1 +1,1 @@
-"""PySide6 widgets, windows, and view-models."""
+"""User interfaces: the terminal console chat and, later, the PySide6 desktop UI."""

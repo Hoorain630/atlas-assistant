@@ -6,8 +6,9 @@ Atlas is a modular, **local-first** Windows AI assistant (Jarvis-style). Python 
 
 ```powershell
 poetry install                 # deps + editable install (needs Python 3.13)
-poetry run assistant           # run the app (or: poetry run python -m assistant)
+poetry run assistant           # run the service (or: poetry run python -m assistant)
 poetry run assistant -p dev    # run with the 'dev' profile (--debug also available)
+poetry run assistant chat      # interactive terminal chat (--provider overrides llm.default)
 poetry run pytest              # tests
 poetry run ruff check .        # lint
 poetry run ruff format .       # format
@@ -20,7 +21,7 @@ poetry run mypy                # strict type check (src/assistant)
 
 | Package | Responsibility |
 |---|---|
-| `core/` | Kernel: event bus, config, logging, errors, composition root. Imports **no** other `assistant.*` package. |
+| `core/` | Kernel: event bus, config, logging, errors, composition root. Imports **no** other `assistant.*` package — with one sanctioned exception: `core/container.py` is the composition root and wires every layer by definition. |
 | `brain/` | Reasoning core: conversation orchestration, prompt assembly, agentic LLM↔tool loop. |
 | `llm/` | Multi-provider LLM abstraction: normalized types, adapters (`anthropic`, `openai`-compatible ×5, `google-genai`), model router. |
 | `voice/` | Wake word (openWakeWord), VAD (Silero), STT (faster-whisper), TTS (Cartesia), pipeline. |
@@ -57,7 +58,16 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **No TODO stubs**: out-of-scope work is left out entirely, not stubbed.
 - Tests live in `tests/` (pytest, `asyncio_mode=auto`); new subsystems ship with tests for their contract (bus semantics, config precedence, etc.).
 
+## LLM layer rules (`llm/`)
+
+- Callers use `container.llm` (a `ModelRouter`) — never an adapter directly. Provider selection is `llm.default` / `--provider`; providers build **lazily** (unused providers never demand API keys).
+- Adapters implement the `LLMProvider` protocol (`generate`, `stream`, tool calling) over normalized types in `llm/types.py`; they translate every vendor exception into `ProviderError` (with `retryable`) and never leak SDK types.
+- One `openai_compat` adapter serves OpenAI, Groq, OpenRouter, Ollama, and LM Studio — those are `config.yaml` entries with a `base_url`. A new provider *type* (e.g. Gemini) = one adapter module + one `PROVIDER_FACTORIES` entry + the `type` Literal in config.
+- The router publishes `LLMRequestCompleted` / `LLMRequestFailed` on the bus for every request.
+- Adapter tests mock HTTP with `httpx.MockTransport` injected into the real SDK clients (`max_retries=0`) — never call real APIs in the suite.
+
 ## Phase status
 
 - **Phase 0 (done)**: Poetry project, package skeleton, config system with profiles, Loguru + crash handlers, typed event bus, composition root, `python -m assistant` entry point with banner and clean Ctrl+C shutdown, smoke tests.
-- **Next (Phase 1)**: `llm/` provider protocol + adapters + router; `database/` engine + migrations; first `brain/` conversation loop (text-only).
+- **Phase 1 LLM layer (done)**: `LLMProvider` protocol + normalized types, Anthropic + OpenAI-compatible adapters with tool calling, config-driven `ModelRouter` with bus telemetry, `assistant chat` streaming REPL, mocked-HTTP adapter tests + router tests.
+- **Next**: `database/` engine + migrations; `brain/` conversation loop with tool execution; memory.
