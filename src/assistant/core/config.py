@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
+from dotenv import load_dotenv
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 from pydantic_settings import (
     BaseSettings,
@@ -176,6 +177,12 @@ def load_settings(
         ConfigurationError: On unreadable/malformed YAML, an unknown profile,
             or values that fail validation.
     """
+    # Export .env into the process environment (existing variables win).
+    # pydantic-settings reads .env only for its own ASSISTANT_* fields;
+    # provider API keys (api_key_env) are resolved via os.environ and would
+    # otherwise never see values the user put in .env.
+    load_dotenv(override=False)
+
     path = config_path or Path(os.environ.get("ASSISTANT_CONFIG_FILE", str(DEFAULT_CONFIG_PATH)))
     document = _read_config_file(path)
 
