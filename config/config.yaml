@@ -40,21 +40,19 @@ defaults:
         type: gemini
         model: gemini-3.5-flash   # Flash-class: available on the free tier
         api_key_env: GEMINI_API_KEY
-      # Any OpenAI-compatible service is an `openai_compat` entry with a base_url:
-      # groq:
-      #   type: openai_compat
-      #   model: llama-3.3-70b-versatile
-      #   api_key_env: GROQ_API_KEY
-      #   base_url: https://api.groq.com/openai/v1
+      groq:
+        type: groq                # preset: base_url + GROQ_API_KEY built in
+        model: llama-3.3-70b-versatile
+      ollama:
+        type: ollama              # preset: http://localhost:11434/v1, no API key
+        model: llama3.2           # any model you have pulled locally
+        # base_url: http://192.168.1.10:11434/v1   # point at a remote Ollama
+      # Any other OpenAI-compatible service is an `openai_compat` entry with a base_url:
       # openrouter:
       #   type: openai_compat
       #   model: anthropic/claude-opus-4.8
       #   api_key_env: OPENROUTER_API_KEY
       #   base_url: https://openrouter.ai/api/v1
-      # ollama:
-      #   type: openai_compat
-      #   model: llama3.2
-      #   base_url: http://localhost:11434/v1
       # lmstudio:
       #   type: openai_compat
       #   model: local-model

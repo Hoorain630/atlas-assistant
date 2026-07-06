@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import AsyncIterator, Sequence
-from typing import Any
+from typing import Any, ClassVar, Self
 
 import openai
 from openai import AsyncOpenAI
@@ -50,7 +50,15 @@ class _PartialToolCall:
 
 
 class OpenAICompatAdapter:
-    """:class:`~assistant.llm.provider.LLMProvider` for OpenAI-compatible APIs."""
+    """:class:`~assistant.llm.provider.LLMProvider` for OpenAI-compatible APIs.
+
+    Subclasses preset :data:`_DEFAULT_BASE_URL` / :data:`_DEFAULT_API_KEY_ENV`
+    to turn a hosted service into a named provider type (see ``groq.py`` and
+    ``ollama.py``) without duplicating any wire logic.
+    """
+
+    _DEFAULT_BASE_URL: ClassVar[str | None] = None  # None -> the SDK's default (OpenAI)
+    _DEFAULT_API_KEY_ENV: ClassVar[str | None] = None  # None -> no key required
 
     def __init__(
         self,
@@ -68,24 +76,29 @@ class OpenAICompatAdapter:
         self._stream_usage = stream_usage
 
     @classmethod
-    def from_settings(cls, name: str, settings: LLMProviderSettings) -> OpenAICompatAdapter:
-        """Build from config.
+    def from_settings(cls, name: str, settings: LLMProviderSettings) -> Self:
+        """Build from config, applying the class's base-URL / key-env presets.
 
-        ``api_key_env`` is optional: local endpoints (Ollama, LM Studio)
-        accept any key, so a placeholder is sent when none is configured.
+        The key variable is ``settings.api_key_env`` if set, else the class
+        default. When neither applies (local endpoints such as Ollama or
+        LM Studio), a placeholder key is sent - those servers ignore it.
 
         Raises:
-            ConfigurationError: If ``api_key_env`` names an unset variable.
+            ConfigurationError: If the applicable key variable is unset.
         """
         api_key: str | None = None
-        if settings.api_key_env:
-            api_key = os.environ.get(settings.api_key_env)
+        key_env = settings.api_key_env or cls._DEFAULT_API_KEY_ENV
+        if key_env:
+            api_key = os.environ.get(key_env)
             if not api_key:
                 raise ConfigurationError(
                     f"LLM provider {name!r}: environment variable "
-                    f"'{settings.api_key_env}' is not set (add it to .env)"
+                    f"'{key_env}' is not set (add it to .env)"
                 )
-        client = AsyncOpenAI(api_key=api_key or "not-needed", base_url=settings.base_url)
+        client = AsyncOpenAI(
+            api_key=api_key or "not-needed",
+            base_url=settings.base_url or cls._DEFAULT_BASE_URL,
+        )
         return cls(
             name=name,
             model=settings.model,
