@@ -72,7 +72,7 @@ class LLMProviderSettings(BaseModel):
     ``openai_compat`` entries with a ``base_url`` - config, not code.
     """
 
-    type: Literal["anthropic", "openai_compat"]
+    type: Literal["anthropic", "gemini", "openai_compat"]
     model: str
     api_key_env: str | None = None
     base_url: str | None = None

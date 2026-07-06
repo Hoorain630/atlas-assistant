@@ -36,6 +36,10 @@ defaults:
         type: openai_compat
         model: gpt-4o
         api_key_env: OPENAI_API_KEY
+      gemini:
+        type: gemini
+        model: gemini-3.5-flash   # Flash-class: available on the free tier
+        api_key_env: GEMINI_API_KEY
       # Any OpenAI-compatible service is an `openai_compat` entry with a base_url:
       # groq:
       #   type: openai_compat

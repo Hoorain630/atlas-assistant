@@ -62,12 +62,13 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 
 - Callers use `container.llm` (a `ModelRouter`) — never an adapter directly. Provider selection is `llm.default` / `--provider`; providers build **lazily** (unused providers never demand API keys).
 - Adapters implement the `LLMProvider` protocol (`generate`, `stream`, tool calling) over normalized types in `llm/types.py`; they translate every vendor exception into `ProviderError` (with `retryable`) and never leak SDK types.
-- One `openai_compat` adapter serves OpenAI, Groq, OpenRouter, Ollama, and LM Studio — those are `config.yaml` entries with a `base_url`. A new provider *type* (e.g. Gemini) = one adapter module + one `PROVIDER_FACTORIES` entry + the `type` Literal in config.
+- Adapter types: `anthropic` (Messages API), `gemini` (google-genai unified SDK — never the deprecated `google-generativeai`), `openai_compat` (OpenAI, Groq, OpenRouter, Ollama, LM Studio — config entries with a `base_url`). A new provider *type* = one adapter module + one `PROVIDER_FACTORIES` entry + the `type` Literal in config.
+- Gemini quirks the adapter hides: function responses are matched by *name* (the adapter recovers names from prior assistant tool_calls by id), function calls may lack ids (synthesized as `{name}-{index}`), and `finishReason` is STOP even for tool requests (normalized to `tool_calls`).
 - The router publishes `LLMRequestCompleted` / `LLMRequestFailed` on the bus for every request.
 - Adapter tests mock HTTP with `httpx.MockTransport` injected into the real SDK clients (`max_retries=0`) — never call real APIs in the suite.
 
 ## Phase status
 
 - **Phase 0 (done)**: Poetry project, package skeleton, config system with profiles, Loguru + crash handlers, typed event bus, composition root, `python -m assistant` entry point with banner and clean Ctrl+C shutdown, smoke tests.
-- **Phase 1 LLM layer (done)**: `LLMProvider` protocol + normalized types, Anthropic + OpenAI-compatible adapters with tool calling, config-driven `ModelRouter` with bus telemetry, `assistant chat` streaming REPL, mocked-HTTP adapter tests + router tests.
+- **Phase 1 LLM layer (done)**: `LLMProvider` protocol + normalized types, Anthropic + Gemini + OpenAI-compatible adapters with tool calling, config-driven `ModelRouter` with bus telemetry, `assistant chat` streaming REPL, mocked-HTTP adapter tests + router tests.
 - **Next**: `database/` engine + migrations; `brain/` conversation loop with tool execution; memory.
