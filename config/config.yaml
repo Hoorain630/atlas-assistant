@@ -43,6 +43,9 @@ defaults:
       groq:
         type: groq                # preset: base_url + GROQ_API_KEY built in
         model: llama-3.3-70b-versatile
+      grok:
+        type: xai                 # preset: https://api.x.ai/v1 + XAI_API_KEY built in
+        model: grok-4.3           # xAI's Grok - not the same service as Groq above
       ollama:
         type: ollama              # preset: http://localhost:11434/v1, no API key
         model: llama3.2           # any model you have pulled locally

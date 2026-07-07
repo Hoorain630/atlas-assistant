@@ -17,6 +17,7 @@ from assistant.llm.adapters.gemini import GeminiAdapter
 from assistant.llm.adapters.groq import GroqAdapter
 from assistant.llm.adapters.ollama import OllamaAdapter
 from assistant.llm.adapters.openai_compat import OpenAICompatAdapter
+from assistant.llm.adapters.xai import XAIAdapter
 from assistant.llm.provider import LLMProvider
 
 ProviderFactory = Callable[[str, LLMProviderSettings], LLMProvider]
@@ -28,6 +29,7 @@ PROVIDER_FACTORIES: dict[str, ProviderFactory] = {
     "groq": GroqAdapter.from_settings,
     "ollama": OllamaAdapter.from_settings,
     "openai_compat": OpenAICompatAdapter.from_settings,
+    "xai": XAIAdapter.from_settings,
 }
 
 __all__ = [
@@ -38,4 +40,5 @@ __all__ = [
     "OllamaAdapter",
     "OpenAICompatAdapter",
     "ProviderFactory",
+    "XAIAdapter",
 ]
