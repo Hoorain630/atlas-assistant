@@ -50,6 +50,21 @@ def test_settings_profile_merge_and_env_precedence(
     assert settings.app_name == "FromEnv"  # env overrode YAML
 
 
+def test_unrelated_dotenv_entries_do_not_break_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Provider API keys and other tools' entries in .env must be tolerated."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".env").write_text(
+        "SOME_PROVIDER_API_KEY=whatever\nASSISTANT_APP_NAME=FromDotenv\n", encoding="utf-8"
+    )
+    monkeypatch.delenv("ASSISTANT_APP_NAME", raising=False)
+
+    settings = load_settings()
+
+    assert settings.app_name == "FromDotenv"  # prefixed .env entries still apply
+
+
 def test_unknown_profile_is_a_configuration_error(tmp_path: Path) -> None:
     config_file = tmp_path / "config.yaml"
     config_file.write_text(_CONFIG_YAML, encoding="utf-8")

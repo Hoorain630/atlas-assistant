@@ -111,11 +111,12 @@ class LLMSettings(BaseModel):
 class AppSettings(BaseSettings):
     """Root settings object, injected everywhere via the container."""
 
+    # No env_file here: load_settings() exports .env into os.environ instead.
+    # A dotenv source + extra="forbid" would reject unrelated .env entries
+    # (provider API keys), and we want forbid to keep catching YAML typos.
     model_config = SettingsConfigDict(
         env_prefix="ASSISTANT_",
         env_nested_delimiter="__",
-        env_file=".env",
-        env_file_encoding="utf-8",
         extra="forbid",
     )
 
@@ -138,10 +139,10 @@ class AppSettings(BaseSettings):
     ) -> tuple[PydanticBaseSettingsSource, ...]:
         # Order defines priority (first wins). The YAML layer sits below
         # env vars so `ASSISTANT_DEBUG=true` beats any profile value.
+        # dotenv_settings is intentionally omitted - see model_config.
         return (
             init_settings,
             env_settings,
-            dotenv_settings,
             _YamlLayerSource(settings_cls),
             file_secret_settings,
         )
@@ -178,10 +179,10 @@ def load_settings(
             or values that fail validation.
     """
     # Export .env into the process environment (existing variables win).
-    # pydantic-settings reads .env only for its own ASSISTANT_* fields;
-    # provider API keys (api_key_env) are resolved via os.environ and would
-    # otherwise never see values the user put in .env.
-    load_dotenv(override=False)
+    # Provider API keys (api_key_env) are resolved via os.environ and would
+    # otherwise never see values the user put in .env. The explicit path
+    # keeps resolution cwd-relative, like every other project file.
+    load_dotenv(dotenv_path=Path(".env"), override=False)
 
     path = config_path or Path(os.environ.get("ASSISTANT_CONFIG_FILE", str(DEFAULT_CONFIG_PATH)))
     document = _read_config_file(path)
