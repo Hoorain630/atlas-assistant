@@ -102,6 +102,14 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **Audit** (`audit.py`): append-only `data/audit.jsonl`, one JSON object per *attempted* action (actor, event, action, redacted params, decision, outcome, confirmed_by, duration). Sensitive param keys are redacted; audit-write failure logs loudly but never blocks the action.
 - The registry is the single enforcement chokepoint: policy → confirmation → timeout/exception isolation, every attempt audited. `data/` (secrets, audit, db, chroma) is gitignored.
 
+## Automation rules (`automation/`)
+
+- The **only** package that may import OS backends (`pywin32`, `pyautogui`, `pyperclip`, `pycaw`, `mss`, `opencv-python`, `windows-toasts`, `screen-brightness-control`). They're an optional extra (`poetry install --extras automation`), lazy-imported inside `system_ops`, so the base app imports and unit-tests without them; a missing backend surfaces as `AutomationError(kind="backend_missing")` at call time.
+- **All blocking OS/COM work runs on one dedicated STA thread** (`executor.SystemExecutor`, a lazy daemon singleton via `get_system_executor()`; the container calls `shutdown_system_executor()`). Plugins `await runner.run(lambda: system_ops.foo(...))`. Never call an OS backend off this thread — COM needs the apartment and serialization prevents interleaved input.
+- Every OS call lives behind `system_ops` (one-shot) or `recording.ScreenRecorder` (stateful) and raises categorized `AutomationError` (`not_found`/`permission_denied`/`backend_missing`/`unsupported`/`invalid_input`/`backend_error`) — never a raw `pywintypes.error`.
+- The 8 automation plugins live in `plugins/builtin/` (thin, auto-discovered), share `_automation_base.AutomationPlugin` (funnels `AutomationError` → `"ERROR: ..."`), are all `risk="safe"` (this phase is the no-confirmation tier), and declare granular `system.*` permissions (`system.apps|windows|input|clipboard|audio|display|notify|screen|web`) so the `restricted` profile (`block: ["system*"]`) locks them all down. Every call is audited by the Phase-6 registry.
+- Tests mock `system_ops` functions (monkeypatch the module) and use `InlineRunner` — never touch a real backend.
+
 ## Phase status
 
 - **Phase 0 (done)**: Poetry project, package skeleton, config system with profiles, Loguru + crash handlers, typed event bus, composition root, `python -m assistant` entry point with banner and clean Ctrl+C shutdown, smoke tests.
@@ -110,4 +118,5 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **Phase 4 long-term memory (done)**: ChromaDB vector store behind a swappable embeddings interface (local ONNX default), LLM consolidation of idle sessions into typed importance-scored items, recall-before-every-call, decay/pruning, full round-trip tests.
 - **Phase 5 plugins (done)**: Plugin protocol + registry + auto-discovery loader, tool-call routing with timeout/error isolation and bus events, calculator/timer/notes reference plugins, chat tool rounds, PLUGIN_TEMPLATE.py.
 - **Phase 6 safety layer (done)**: permission policy (allow/block globs, block-wins, per-profile), confirmation flow (fail-closed CLI y/n), encrypted secret storage (keyring + Fernet file fallback, `assistant secrets`), append-only JSON audit log. Enforced at the registry chokepoint; three required proofs green.
-- **Next**: voice pipeline (wake word → STT → TTS); real system-automation plugins now that the safety layer gates them.
+- **Phase 7 automation (done)**: `automation/` STA executor + lazy OS facade + screen recorder; 8 plugins (apps, windows, input, clipboard, media, notify, screen, open_url) covering app/window/input/clipboard/volume/brightness/notification/screenshot+recording/URL. Granular `system.*` permissions, all safe-tier + audited. Mocked-OS tests; live-verified read-only ops through the real STA thread.
+- **Next**: voice pipeline (wake word → STT → TTS).

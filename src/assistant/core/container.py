@@ -15,6 +15,7 @@ import asyncio
 
 from loguru import logger
 
+from assistant.automation.executor import shutdown_system_executor
 from assistant.core.bus import EventBus
 from assistant.core.config import AppSettings, load_settings
 from assistant.core.logging import (
@@ -185,7 +186,8 @@ class Container:
         if self._closed:
             return
         self._closed = True
-        await self.plugins.aclose()
+        await self.plugins.aclose()  # stops any in-progress screen recording
+        shutdown_system_executor()  # stops the dedicated STA automation thread
         await self.llm.aclose()
         if self.long_term is not None:
             await self.long_term.aclose()

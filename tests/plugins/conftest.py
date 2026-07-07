@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
+from typing import TypeVar
 
 import pytest
 
@@ -11,6 +12,25 @@ from assistant.core.bus import EventBus
 from assistant.core.config import AppSettings
 from assistant.database.engine import Database
 from assistant.plugins.api import PluginServices
+
+T = TypeVar("T")
+
+
+class InlineRunner:
+    """A CommandRunner that runs callables inline - no STA thread in tests.
+
+    Automation plugins delegate OS work to a runner; substituting this one
+    (with the OS facade monkeypatched) exercises the plugin logic without
+    touching a real backend.
+    """
+
+    async def run(self, fn: Callable[[], T]) -> T:
+        return fn()
+
+
+@pytest.fixture
+def runner() -> InlineRunner:
+    return InlineRunner()
 
 
 @pytest.fixture
