@@ -1,1 +1,1 @@
-"""SQLite engine, schema migrations, and typed repositories."""
+"""SQLite persistence: engine (WAL, versioned migrations) and typed repositories."""

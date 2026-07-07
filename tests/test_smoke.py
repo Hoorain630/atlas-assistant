@@ -117,6 +117,12 @@ async def test_container_boots_and_delivers_app_started(
     assert container.settings.debug is True
     assert (tmp_path / "data").is_dir()
     assert (tmp_path / "logs").is_dir()
+    assert (tmp_path / "data" / "assistant.db").exists()
+
+    # Storage is wired: a session can be created and read back.
+    session = await container.sessions.create(title="smoke")
+    fetched = await container.sessions.get(session.id)
+    assert fetched is not None and fetched.title == "smoke"
 
     await container.aclose()
     assert container.bus.closed

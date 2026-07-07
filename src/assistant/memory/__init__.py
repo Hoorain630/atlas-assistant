@@ -1,1 +1,1 @@
-"""Short-term conversation window and long-term vector memory."""
+"""Conversation memory: token-budgeted short-term window; long-term vector memory later."""

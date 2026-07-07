@@ -67,8 +67,18 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - The router publishes `LLMRequestCompleted` / `LLMRequestFailed` on the bus for every request.
 - Adapter tests mock HTTP with `httpx.MockTransport` injected into the real SDK clients (`max_retries=0`) — never call real APIs in the suite.
 
+## Persistence & memory rules (`database/`, `memory/`)
+
+- SQLite at `data/assistant.db` (WAL, foreign keys on). Migrations are ordered scripts in `database/migrations.py`; `PRAGMA user_version` tracks the version — **append new scripts, never edit shipped ones**. The engine refuses databases newer than the build.
+- All SQL lives in `database/repositories.py` (`SessionRepository`, `MessageRepository`, `ProfileRepository`); callers use the domain records in `models/conversation.py`.
+- Short-term memory (`memory/short_term.py`): every turn persists immediately; the in-window turns are budgeted by *estimated* tokens (`memory/tokens.py`, ~4 chars/token heuristic). On overflow, oldest turns fold into a rolling summary and `sessions.summary_through_seq` advances — **compaction never deletes rows**; resume loads only the un-summarized tail plus the summary.
+- Summarization uses the LLM (`memory/summarizer.py`) when `memory.summarize_on_overflow` is true and must always degrade to plain fallback notes on failure — compaction can never stall a conversation.
+- `assistant chat` resumes the latest session by default; `--new` (or `/new` in-REPL) starts fresh; the first user message becomes the session title.
+- DB tests run against a `tmp_path` SQLite file with the engine closed in the fixture — never against `data/assistant.db`.
+
 ## Phase status
 
 - **Phase 0 (done)**: Poetry project, package skeleton, config system with profiles, Loguru + crash handlers, typed event bus, composition root, `python -m assistant` entry point with banner and clean Ctrl+C shutdown, smoke tests.
 - **Phase 1 LLM layer (done)**: `LLMProvider` protocol + normalized types, Anthropic + Gemini + OpenAI-compatible adapters with tool calling, config-driven `ModelRouter` with bus telemetry, `assistant chat` streaming REPL, mocked-HTTP adapter tests + router tests.
-- **Next**: `database/` engine + migrations; `brain/` conversation loop with tool execution; memory.
+- **Phase 3 persistence (done)**: SQLite engine + versioned migrations, typed async repositories (sessions/messages/profile), token-budgeted short-term memory with rolling summarization, chat loop persists + resumes across restarts.
+- **Next**: `brain/` conversation loop with tool execution; long-term vector memory (ChromaDB).

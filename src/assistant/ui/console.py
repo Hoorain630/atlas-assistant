@@ -1,5 +1,10 @@
 """Interactive terminal chat: the surface behind ``assistant chat``.
 
+Conversations persist to SQLite and resume across restarts: by default the
+latest session is picked up where it left off (``--new`` starts fresh).
+Every turn is stored immediately; when the context window overflows its
+token budget, old turns are folded into a rolling summary.
+
 This module deliberately uses ``print()``: the terminal *is* the product
 surface here, not diagnostics. Logs still flow through the Loguru sinks.
 """
@@ -13,30 +18,64 @@ from assistant.core.container import Container
 from assistant.llm.errors import ProviderError
 from assistant.llm.router import ModelRouter
 from assistant.llm.types import ChatMessage, ChatResult
+from assistant.memory.short_term import ShortTermMemory, Summarizer
+from assistant.memory.summarizer import llm_summarizer
 
-_INTRO_COMMANDS = "Type /exit to quit, /clear to reset the conversation."
+_INTRO_COMMANDS = "Type /exit to quit, /new for a fresh conversation."
 
 _SYSTEM_PROMPT_TEMPLATE = (
     "You are {app_name}, a helpful desktop assistant for {display_name}. "
     "You run on their Windows machine. Be concise and direct; use plain "
-    "text (no markdown tables) since replies render in a terminal."
+    "text (no markdown tables) since replies render in a terminal. "
+    "Earlier parts of long conversations may be provided as a summary."
 )
 
+_TITLE_MAX_CHARS = 48
 
-async def run_console_chat(container: Container, *, provider: str | None = None) -> None:
+
+async def run_console_chat(
+    container: Container,
+    *,
+    provider: str | None = None,
+    new_session: bool = False,
+) -> None:
     """Run the REPL until the user exits (``/exit``, EOF, or Ctrl+C)."""
     settings = container.settings
     router = container.llm
     # Resolve eagerly so config/key problems surface before the first prompt.
     selected = router.provider(provider)
 
+    await container.profile.set("display_name", settings.user.display_name)
+    await container.profile.set("locale", settings.user.locale)
+
+    summarizer: Summarizer | None = None
+    if settings.memory.summarize_on_overflow:
+        summarizer = llm_summarizer(
+            router, provider=provider, max_tokens=settings.memory.summary_max_tokens
+        )
+
+    session = None if new_session else await container.sessions.latest()
+    if session is None:
+        session = await container.sessions.create(provider=selected.name)
+    memory = await ShortTermMemory.load(
+        session=session,
+        sessions=container.sessions,
+        messages=container.messages,
+        settings=settings.memory,
+        summarizer=summarizer,
+    )
+
     system_prompt = _SYSTEM_PROMPT_TEMPLATE.format(
         app_name=settings.app_name, display_name=settings.user.display_name
     )
-    history: list[ChatMessage] = [ChatMessage.system(system_prompt)]
 
     print(f"{settings.app_name} chat | provider '{selected.name}' | model '{selected.model}'")
+    if memory.has_history:
+        label = session.title or session.id[:8]
+        print(f"(resumed conversation '{label}' - {memory.message_count} recent turns in context)")
     print(f"{_INTRO_COMMANDS}\n")
+
+    needs_title = not session.title
 
     while True:
         try:
@@ -50,20 +89,35 @@ async def run_console_chat(container: Container, *, provider: str | None = None)
             continue
         if text in ("/exit", "/quit"):
             break
-        if text == "/clear":
-            history = history[:1]
-            print("(conversation cleared)\n")
+        if text in ("/new", "/clear"):
+            session = await container.sessions.create(provider=selected.name)
+            memory = await ShortTermMemory.load(
+                session=session,
+                sessions=container.sessions,
+                messages=container.messages,
+                settings=settings.memory,
+                summarizer=summarizer,
+            )
+            needs_title = True
+            print("(started a new conversation - the previous one is saved)\n")
             continue
 
-        history.append(ChatMessage.user(text))
+        if needs_title:
+            await container.sessions.rename(session.id, text[:_TITLE_MAX_CHARS])
+            needs_title = False
+
+        await memory.remember(ChatMessage.user(text))
+        await memory.compact()
+
         print("assistant> ", end="", flush=True)
         try:
-            result = await _stream_reply(router, history, provider)
+            result = await _stream_reply(router, memory.context(system_prompt), provider)
         except ProviderError as exc:
-            history.pop()  # keep history consistent with what the model saw
+            # Keep the transcript consistent with what the model actually saw.
+            await memory.forget_last()
             print(f"\n[error] {exc}\n")
             continue
-        history.append(result.message)
+        await memory.remember(result.message)
         if result.finish_reason == "max_tokens":
             print("\n[note] reply truncated by the max_tokens limit", end="")
         print("\n")
@@ -72,11 +126,11 @@ async def run_console_chat(container: Container, *, provider: str | None = None)
 
 
 async def _stream_reply(
-    router: ModelRouter, history: list[ChatMessage], provider: str | None
+    router: ModelRouter, request: list[ChatMessage], provider: str | None
 ) -> ChatResult:
     """Stream one reply to stdout and return the final result."""
     result: ChatResult | None = None
-    async for chunk in router.stream(history, provider=provider):
+    async for chunk in router.stream(request, provider=provider):
         if chunk.text:
             print(chunk.text, end="", flush=True)
         if chunk.result is not None:

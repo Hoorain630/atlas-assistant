@@ -21,3 +21,7 @@ class ConfigurationError(AssistantError):
 
 class EventBusError(AssistantError):
     """Invalid event-bus operation (e.g. publishing on a closed bus)."""
+
+
+class DatabaseError(AssistantError):
+    """A persistence operation failed (connection, migration, or query)."""

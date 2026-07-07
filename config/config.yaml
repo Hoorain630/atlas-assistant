@@ -23,6 +23,11 @@ defaults:
   user:
     display_name: Hoorain
     locale: en-US
+  memory:
+    max_context_tokens: 8000    # estimated-token budget for summary + recent turns
+    min_recent_messages: 4      # never compact away the last N messages
+    summarize_on_overflow: true # use the LLM to fold old turns into a summary
+    summary_max_tokens: 512
   llm:
     # Which provider `assistant chat` (and later the agent) uses by default.
     # Switching providers is an edit here - never a code change.

@@ -49,7 +49,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(arguments)
     try:
         if args.command == "chat":
-            asyncio.run(_run_chat(profile=args.profile, debug=args.debug, provider=args.provider))
+            asyncio.run(
+                _run_chat(
+                    profile=args.profile,
+                    debug=args.debug,
+                    provider=args.provider,
+                    new_session=args.new,
+                )
+            )
         else:
             asyncio.run(_run_service(profile=args.profile, debug=args.debug))
     except ConfigurationError as exc:
@@ -96,6 +103,11 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
         default=None,
         help="LLM provider name from llm.providers in config (default: llm.default)",
     )
+    chat.add_argument(
+        "--new",
+        action="store_true",
+        help="start a fresh conversation instead of resuming the latest one",
+    )
     return parser.parse_args(argv)
 
 
@@ -135,11 +147,17 @@ async def _run_service(*, profile: str | None, debug: bool | None) -> None:
         logger.info("Goodbye.")
 
 
-async def _run_chat(*, profile: str | None, debug: bool | None, provider: str | None) -> None:
+async def _run_chat(
+    *,
+    profile: str | None,
+    debug: bool | None,
+    provider: str | None,
+    new_session: bool,
+) -> None:
     """Boot the container and hand the terminal to the chat REPL."""
     container = await Container.create(profile=profile, debug=debug, quiet_console=True)
     try:
-        await run_console_chat(container, provider=provider)
+        await run_console_chat(container, provider=provider, new_session=new_session)
     finally:
         # Suppressed: a hard Ctrl+C cancels this task; the process is exiting
         # anyway, so an interrupted close must not mask the real cause.

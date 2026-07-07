@@ -108,6 +108,22 @@ class LLMSettings(BaseModel):
         return self
 
 
+class MemorySettings(BaseModel):
+    """The ``memory`` configuration section (short-term conversation window)."""
+
+    max_context_tokens: int = Field(default=8000, ge=256)
+    """Estimated-token budget for the prompt window (summary + recent turns)."""
+
+    min_recent_messages: int = Field(default=4, ge=1)
+    """Never compact away the last N messages, regardless of budget."""
+
+    summarize_on_overflow: bool = True
+    """Summarize compacted turns with the LLM; plain fallback text if False."""
+
+    summary_max_tokens: int = Field(default=512, ge=64)
+    """Output cap for the summarization call."""
+
+
 class AppSettings(BaseSettings):
     """Root settings object, injected everywhere via the container."""
 
@@ -127,6 +143,7 @@ class AppSettings(BaseSettings):
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
     user: UserSettings = Field(default_factory=UserSettings)
     llm: LLMSettings = Field(default_factory=LLMSettings)
+    memory: MemorySettings = Field(default_factory=MemorySettings)
 
     @classmethod
     def settings_customise_sources(

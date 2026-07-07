@@ -22,16 +22,36 @@ from assistant.core.logging import (
     install_asyncio_exception_handler,
     install_crash_handlers,
 )
+from assistant.database.engine import Database
+from assistant.database.repositories import (
+    MessageRepository,
+    ProfileRepository,
+    SessionRepository,
+)
 from assistant.llm.router import ModelRouter
 
 
 class Container:
-    """Holds the wired core services: settings, logging, event bus, LLM router."""
+    """Holds the wired core services: settings, logging, bus, LLM router, storage."""
 
-    def __init__(self, *, settings: AppSettings, bus: EventBus, llm: ModelRouter) -> None:
+    def __init__(
+        self,
+        *,
+        settings: AppSettings,
+        bus: EventBus,
+        llm: ModelRouter,
+        db: Database,
+        sessions: SessionRepository,
+        messages: MessageRepository,
+        profile: ProfileRepository,
+    ) -> None:
         self.settings = settings
         self.bus = bus
         self.llm = llm
+        self.db = db
+        self.sessions = sessions
+        self.messages = messages
+        self.profile = profile
         self._closed = False
 
     @classmethod
@@ -73,10 +93,22 @@ class Container:
 
         bus = EventBus()
         llm = ModelRouter(settings=settings.llm, bus=bus)
+
+        db = Database(settings.data_dir / "assistant.db")
+        await db.open()
+
         logger.debug(
             "Container created (profile={}, debug={})", settings.profile, settings.debug
         )
-        return cls(settings=settings, bus=bus, llm=llm)
+        return cls(
+            settings=settings,
+            bus=bus,
+            llm=llm,
+            db=db,
+            sessions=SessionRepository(db),
+            messages=MessageRepository(db),
+            profile=ProfileRepository(db),
+        )
 
     async def aclose(self) -> None:
         """Shut down owned services in reverse construction order. Idempotent."""
@@ -84,5 +116,6 @@ class Container:
             return
         self._closed = True
         await self.llm.aclose()
+        await self.db.close()
         await self.bus.aclose()
         logger.debug("Container closed")
