@@ -124,8 +124,10 @@ async def test_container_boots_and_delivers_app_started(
     fetched = await container.sessions.get(session.id)
     assert fetched is not None and fetched.title == "smoke"
 
-    # Builtin plugins are discovered and registered at startup.
+    # Builtin plugins are discovered and registered at startup, including
+    # the high-risk automation tools gated by the confirmation flow.
     assert {"calculator", "timer", "notes"} <= set(container.plugins.names)
+    assert {"file_ops", "processes", "power", "shell"} <= set(container.plugins.names)
 
     await container.aclose()
     assert container.bus.closed

@@ -110,6 +110,15 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - The 8 automation plugins live in `plugins/builtin/` (thin, auto-discovered), share `_automation_base.AutomationPlugin` (funnels `AutomationError` → `"ERROR: ..."`), are all `risk="safe"` (this phase is the no-confirmation tier), and declare granular `system.*` permissions (`system.apps|windows|input|clipboard|audio|display|notify|screen|web`) so the `restricted` profile (`block: ["system*"]`) locks them all down. Every call is audited by the Phase-6 registry.
 - Tests mock `system_ops` functions (monkeypatch the module) and use `InlineRunner` — never touch a real backend.
 
+## High-risk automation (confirmation-gated)
+
+- **Per-action risk**: the registry resolves each call's risk via an optional `risk_for(arguments) -> Risk` on the plugin (falls back to `metadata.risk`). **Fail-closed**: a raising or invalid `risk_for` is treated as `dangerous`. Mixed-risk plugins set `metadata.risk="dangerous"` as the safe default and narrow per action.
+- Plugins (all in `plugins/builtin/`, ops facades in `automation/*_ops.py` / `shell.py`, mostly stdlib `subprocess` so no extra deps): `file_ops` (search=safe, move/copy/rename/mkdir/open=confirm, **delete=dangerous, always**), `processes` (list/focus=safe, **kill=dangerous**), `power` (lock/sleep=confirm, restart/shutdown=dangerous, **cancel=safe**), `shell` (**always dangerous**). Permissions `system.files|process|power|shell` → `restricted` profile blocks all.
+- **File guard**: `file_ops._guard_destructive` refuses drive roots and the Windows dir for delete/move/rename/copy — a second barrier beneath confirmation.
+- **Shell policy**: `shell.classify_command` — a command runs without `allow_unlisted=true` only if its base is on `automation.shell.allowlist` AND it has no control operators (chaining/redirection/substitution). Every command confirms and is logged in full (`logger.info` + audit) — never put secrets in shell args.
+- **Power countdown**: restart/shutdown use Windows' native cancellable `shutdown /t N`; `power cancel` runs `shutdown /a`.
+- Confirmation gating has dedicated tests (`tests/plugins/test_confirmation_gating.py`) proving each high-risk action never executes without approval and each safe action does — through the real registry with mocked ops.
+
 ## Phase status
 
 - **Phase 0 (done)**: Poetry project, package skeleton, config system with profiles, Loguru + crash handlers, typed event bus, composition root, `python -m assistant` entry point with banner and clean Ctrl+C shutdown, smoke tests.
@@ -119,4 +128,5 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **Phase 5 plugins (done)**: Plugin protocol + registry + auto-discovery loader, tool-call routing with timeout/error isolation and bus events, calculator/timer/notes reference plugins, chat tool rounds, PLUGIN_TEMPLATE.py.
 - **Phase 6 safety layer (done)**: permission policy (allow/block globs, block-wins, per-profile), confirmation flow (fail-closed CLI y/n), encrypted secret storage (keyring + Fernet file fallback, `assistant secrets`), append-only JSON audit log. Enforced at the registry chokepoint; three required proofs green.
 - **Phase 7 automation (done)**: `automation/` STA executor + lazy OS facade + screen recorder; 8 plugins (apps, windows, input, clipboard, media, notify, screen, open_url) covering app/window/input/clipboard/volume/brightness/notification/screenshot+recording/URL. Granular `system.*` permissions, all safe-tier + audited. Mocked-OS tests; live-verified read-only ops through the real STA thread.
+- **Phase 8 high-risk automation (done)**: per-action `risk_for` in the registry (fail-closed); file_ops/processes/power/shell plugins gated through Phase-6 confirmation; delete/kill/restart/shutdown always confirm; shell allow-list + `allow_unlisted` opt-in + full-command logging; file destructive-path guard; power native cancellable countdown. Confirmation-gating tests; live-verified through the real registry (delete blocked without approval, `format C:` refused post-approval, shutdown blocked).
 - **Next**: voice pipeline (wake word → STT → TTS).

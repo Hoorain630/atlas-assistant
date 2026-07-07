@@ -157,6 +157,44 @@ class SecuritySettings(BaseModel):
     """'auto' prefers the OS keyring, falling back to an encrypted file."""
 
 
+_DEFAULT_SHELL_ALLOWLIST: tuple[str, ...] = (
+    "dir", "echo", "whoami", "hostname", "ver", "date", "time", "cd",
+    "type", "where", "findstr", "tree", "ipconfig", "ping", "tracert",
+    "nslookup", "netstat", "tasklist", "systeminfo", "getmac",
+    "git", "python", "pip", "node", "npm", "dotnet", "go",
+)
+
+
+class ShellSettings(BaseModel):
+    """Command allow-list and limits for the shell plugin."""
+
+    allowlist: tuple[str, ...] = _DEFAULT_SHELL_ALLOWLIST
+    """Base commands runnable without the explicit ``allow_unlisted`` opt-in."""
+
+    timeout_seconds: float = Field(default=30.0, gt=0)
+
+
+class PowerAutomationSettings(BaseModel):
+    """Power-action behavior."""
+
+    countdown_seconds: int = Field(default=30, ge=0)
+    """Cancellable delay before a restart/shutdown actually fires."""
+
+
+class FileAutomationSettings(BaseModel):
+    """Limits for the file-operations plugin."""
+
+    search_max_results: int = Field(default=100, ge=1)
+
+
+class AutomationSettings(BaseModel):
+    """The ``automation`` configuration section (high-risk plugin tuning)."""
+
+    shell: ShellSettings = Field(default_factory=ShellSettings)
+    power: PowerAutomationSettings = Field(default_factory=PowerAutomationSettings)
+    files: FileAutomationSettings = Field(default_factory=FileAutomationSettings)
+
+
 class PluginSettings(BaseModel):
     """The ``plugins`` configuration section."""
 
@@ -212,6 +250,7 @@ class AppSettings(BaseSettings):
     memory: MemorySettings = Field(default_factory=MemorySettings)
     plugins: PluginSettings = Field(default_factory=PluginSettings)
     security: SecuritySettings = Field(default_factory=SecuritySettings)
+    automation: AutomationSettings = Field(default_factory=AutomationSettings)
 
     @classmethod
     def settings_customise_sources(

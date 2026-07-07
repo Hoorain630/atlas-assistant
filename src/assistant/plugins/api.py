@@ -63,6 +63,15 @@ class Plugin(Protocol):
         """
         ...
 
+    # Optional (not part of the required Protocol): a plugin whose actions
+    # differ in risk MAY implement
+    #
+    #     def risk_for(self, arguments: Mapping[str, Any]) -> Risk: ...
+    #
+    # and the registry uses it to gate *this* call instead of the flat
+    # ``metadata.risk``. Set ``metadata.risk`` to the plugin's most
+    # dangerous action so the fallback still fails closed.
+
 
 @dataclass(frozen=True, kw_only=True)
 class PluginServices:

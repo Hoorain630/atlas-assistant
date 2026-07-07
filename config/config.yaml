@@ -35,6 +35,20 @@ defaults:
     confirm_timeout_seconds: 60 # unanswered confirmations deny after this (fail-closed)
     audit_enabled: true         # append every attempted action to data/audit.jsonl
     secrets_backend: auto       # auto | keyring | file (auto prefers the OS keyring)
+  automation:
+    files:
+      search_max_results: 100
+    power:
+      countdown_seconds: 30     # cancellable delay before restart/shutdown fires
+    shell:
+      timeout_seconds: 30
+      # Base commands runnable without allow_unlisted=true. Anything not
+      # here (or that chains/redirects) needs the explicit opt-in. Every
+      # shell command still confirms and is logged in full.
+      allowlist:
+        [dir, echo, whoami, hostname, ver, date, time, cd, type, where,
+         findstr, tree, ipconfig, ping, tracert, nslookup, netstat,
+         tasklist, systeminfo, getmac, git, python, pip, node, npm, dotnet, go]
   memory:
     max_context_tokens: 8000    # estimated-token budget for summary + recent turns
     min_recent_messages: 4      # never compact away the last N messages

@@ -29,7 +29,7 @@ from loguru import logger
 from assistant.core.bus import EventBus
 from assistant.core.errors import EventBusError
 from assistant.llm.types import ChatMessage, ToolCall, ToolSpec
-from assistant.plugins.api import Plugin
+from assistant.plugins.api import Plugin, Risk
 from assistant.plugins.events import (
     PluginExecutionBlocked,
     PluginExecutionCompleted,
@@ -133,7 +133,11 @@ class PluginRegistry:
         audited, whether or not it ran.
         """
         plugin = self._plugins.get(call.name)
-        risk = plugin.metadata.risk if plugin is not None else "safe"
+        # Per-action risk: a mixed-risk plugin (e.g. files: search is safe,
+        # delete is dangerous) resolves the risk of *this* call. Fail-closed.
+        risk = (
+            self._effective_risk(plugin, call.arguments) if plugin is not None else "safe"
+        )
         await self._publish(
             PluginExecutionStarted(
                 plugin=call.name,
@@ -169,7 +173,7 @@ class PluginRegistry:
 
         # Gate 2: explicit confirmation for risky actions. Fail-closed.
         confirmed_by: str | None = None
-        if plugin.metadata.risk in ("confirm", "dangerous"):
+        if risk in ("confirm", "dangerous"):
             approved, denial = await self._request_confirmation(call, risk)
             if not approved:
                 text = (
@@ -223,6 +227,33 @@ class PluginRegistry:
         )
         logger.debug("Plugin '{}' completed in {}ms", call.name, duration_ms)
         return ChatMessage.tool_result(call.id, text)
+
+    def _effective_risk(self, plugin: Plugin, arguments: Mapping[str, Any]) -> Risk:
+        """Risk of one specific call.
+
+        A plugin may expose ``risk_for(arguments) -> Risk`` for per-action
+        risk; otherwise its ``metadata.risk`` applies. Fail-closed: anything
+        unexpected (a raising or invalid ``risk_for``) is treated as
+        ``dangerous`` so it can never silently skip confirmation.
+        """
+        risk_for = getattr(plugin, "risk_for", None)
+        if not callable(risk_for):
+            return plugin.metadata.risk
+        try:
+            resolved = risk_for(arguments)
+        except Exception:
+            logger.opt(exception=True).error(
+                "risk_for() raised for '{}'; treating as dangerous", plugin.metadata.name
+            )
+            return "dangerous"
+        if resolved in ("safe", "confirm", "dangerous"):
+            return resolved  # type: ignore[no-any-return]
+        logger.error(
+            "risk_for() returned {!r} for '{}'; treating as dangerous",
+            resolved,
+            plugin.metadata.name,
+        )
+        return "dangerous"
 
     async def _request_confirmation(self, call: ToolCall, risk: str) -> tuple[bool, str]:
         """Ask the confirmation channel; every failure mode is a denial."""
