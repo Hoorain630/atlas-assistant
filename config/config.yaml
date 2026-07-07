@@ -23,6 +23,11 @@ defaults:
   user:
     display_name: Hoorain
     locale: en-US
+  plugins:
+    enabled: true
+    execute_timeout_seconds: 30
+    max_tool_rounds: 5          # tool-call rounds per user turn before forcing a text answer
+    disabled: []                # plugin names to skip, e.g. [timer]
   memory:
     max_context_tokens: 8000    # estimated-token budget for summary + recent turns
     min_recent_messages: 4      # never compact away the last N messages

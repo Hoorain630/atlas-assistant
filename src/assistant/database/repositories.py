@@ -16,6 +16,7 @@ import aiosqlite
 from assistant.database.engine import Database
 from assistant.llm.types import ChatMessage, Role, ToolCall
 from assistant.models.conversation import Session, StoredMessage
+from assistant.models.note import Note
 
 
 def _now_iso() -> str:
@@ -178,6 +179,69 @@ class ProfileRepository:
     async def all(self) -> dict[str, str]:
         rows = await self._db.fetch_all("SELECT key, value FROM user_profile ORDER BY key")
         return {str(row["key"]): str(row["value"]) for row in rows}
+
+
+class NotesRepository:
+    """CRUD for the ``notes`` table (backs the notes plugin)."""
+
+    def __init__(self, db: Database) -> None:
+        self._db = db
+
+    async def add(self, text: str) -> Note:
+        now = _now_iso()
+        cursor = await self._db.execute(
+            "INSERT INTO notes (text, created_at, updated_at) VALUES (?, ?, ?)",
+            (text, now, now),
+        )
+        assert cursor.lastrowid is not None  # AUTOINCREMENT always assigns one
+        return Note(
+            id=cursor.lastrowid,
+            text=text,
+            created_at=datetime.fromisoformat(now),
+            updated_at=datetime.fromisoformat(now),
+        )
+
+    async def get(self, note_id: int) -> Note | None:
+        row = await self._db.fetch_one("SELECT * FROM notes WHERE id = ?", (note_id,))
+        return _to_note(row) if row is not None else None
+
+    async def list_recent(self, *, limit: int = 50) -> list[Note]:
+        rows = await self._db.fetch_all(
+            "SELECT * FROM notes ORDER BY updated_at DESC, id DESC LIMIT ?", (limit,)
+        )
+        return [_to_note(row) for row in rows]
+
+    async def update(self, note_id: int, text: str) -> bool:
+        """Returns False when the note does not exist."""
+        cursor = await self._db.execute(
+            "UPDATE notes SET text = ?, updated_at = ? WHERE id = ?",
+            (text, _now_iso(), note_id),
+        )
+        return cursor.rowcount > 0
+
+    async def delete(self, note_id: int) -> bool:
+        """Returns False when the note does not exist."""
+        cursor = await self._db.execute("DELETE FROM notes WHERE id = ?", (note_id,))
+        return cursor.rowcount > 0
+
+    async def search(self, query: str, *, limit: int = 20) -> list[Note]:
+        """Case-insensitive substring search over note text."""
+        escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        rows = await self._db.fetch_all(
+            "SELECT * FROM notes WHERE text LIKE ? ESCAPE '\\'"
+            " ORDER BY updated_at DESC, id DESC LIMIT ?",
+            (f"%{escaped}%", limit),
+        )
+        return [_to_note(row) for row in rows]
+
+
+def _to_note(row: aiosqlite.Row) -> Note:
+    return Note(
+        id=int(row["id"]),
+        text=str(row["text"]),
+        created_at=datetime.fromisoformat(str(row["created_at"])),
+        updated_at=datetime.fromisoformat(str(row["updated_at"])),
+    )
 
 
 def _to_session(row: aiosqlite.Row) -> Session:

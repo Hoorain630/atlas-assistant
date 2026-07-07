@@ -85,10 +85,20 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **Chroma's lazy open must stay serialized** (`asyncio.Lock` in `_ensure_open`): concurrent `PersistentClient` creations for one path corrupt its process-wide system registry. `aclose()` clears Chroma's system cache so the same path can reopen in-process (tests rely on this).
 - Long-term tests use the deterministic `FakeEmbeddings` from `tests/memory/conftest.py` (bag-of-words vectors) — never download the real model in the suite.
 
+## Plugin rules (`plugins/`)
+
+- A plugin is a class satisfying the `Plugin` protocol (`plugins/api.py`): `PluginMetadata` (name/description/permissions/risk), a JSON-Schema `parameters` object, `async execute(arguments) -> str`. New plugins: copy `PLUGIN_TEMPLATE.py` (repo root) into `plugins/builtin/<name>.py` with a module-scope `create_plugin(services)` — the loader auto-discovers; **there is no registration list**.
+- Expected failures are *returned* as `"ERROR: ..."` strings (the model reacts to them); raising is for bugs — the registry catches, logs, publishes `PluginExecutionFailed`, and returns an ERROR result. Every call is bounded by `plugins.execute_timeout_seconds`.
+- Dispatch is a **direct** `registry.execute()` call (tool calls need answers; the bus contract forbids request/response emulation) — the bus carries the fact stream: `PluginExecutionStarted/Completed/Failed` for every call, which is what the audit trail consumes.
+- The chat REPL runs tool rounds (`plugins.max_tool_rounds` cap, then tools are withheld to force a text answer); all tool-call and tool-result messages persist through short-term memory, and a `ProviderError` rolls the *entire* turn back.
+- Plugins never write raw SQL (notes → `NotesRepository`, migration v3) and publish user-facing async notifications as bus events (timer → `TimerFired`, printed by the REPL).
+- `risk="confirm"/"dangerous"` is recorded on events today; blocking on user approval arrives with the confirmation gate (brain phase).
+
 ## Phase status
 
 - **Phase 0 (done)**: Poetry project, package skeleton, config system with profiles, Loguru + crash handlers, typed event bus, composition root, `python -m assistant` entry point with banner and clean Ctrl+C shutdown, smoke tests.
 - **Phase 1 LLM layer (done)**: `LLMProvider` protocol + normalized types, Anthropic + Gemini + OpenAI-compatible adapters with tool calling, config-driven `ModelRouter` with bus telemetry, `assistant chat` streaming REPL, mocked-HTTP adapter tests + router tests.
 - **Phase 3 persistence (done)**: SQLite engine + versioned migrations, typed async repositories (sessions/messages/profile), token-budgeted short-term memory with rolling summarization, chat loop persists + resumes across restarts.
 - **Phase 4 long-term memory (done)**: ChromaDB vector store behind a swappable embeddings interface (local ONNX default), LLM consolidation of idle sessions into typed importance-scored items, recall-before-every-call, decay/pruning, full round-trip tests.
-- **Next**: `brain/` conversation loop with tool execution.
+- **Phase 5 plugins (done)**: Plugin protocol + registry + auto-discovery loader, tool-call routing with timeout/error isolation and bus events, calculator/timer/notes reference plugins, chat tool rounds, PLUGIN_TEMPLATE.py.
+- **Next**: promote the tool loop into `brain/` proper with the confirmation gate for `confirm`/`dangerous` risk; voice pipeline.

@@ -13,18 +13,23 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import threading
+from collections.abc import Sequence
 
 from loguru import logger
 
+from assistant.core.config import AppSettings
 from assistant.core.container import Container
 from assistant.llm.errors import ProviderError
 from assistant.llm.router import ModelRouter
-from assistant.llm.types import ChatMessage, ChatResult
+from assistant.llm.types import ChatMessage, ChatResult, ToolSpec
 from assistant.memory.consolidator import Consolidator, llm_extractor
 from assistant.memory.long_term import LongTermMemory
 from assistant.memory.short_term import ShortTermMemory, Summarizer
 from assistant.memory.summarizer import llm_summarizer
+from assistant.plugins.events import TimerFired
+from assistant.plugins.registry import PluginRegistry
 
 _INTRO_COMMANDS = "Type /exit to quit, /new for a fresh conversation."
 
@@ -32,7 +37,8 @@ _SYSTEM_PROMPT_TEMPLATE = (
     "You are {app_name}, a helpful desktop assistant for {display_name}. "
     "You run on their Windows machine. Be concise and direct; use plain "
     "text (no markdown tables) since replies render in a terminal. "
-    "Earlier parts of long conversations may be provided as a summary."
+    "Earlier parts of long conversations may be provided as a summary. "
+    "Use your tools whenever they apply instead of guessing."
 )
 
 _TITLE_MAX_CHARS = 48
@@ -90,7 +96,14 @@ async def run_console_chat(
             name="memory-maintenance",
         )
 
+    async def _announce_timer(event: TimerFired) -> None:
+        print(f"\n[timer] '{event.label}' finished ({event.seconds:g}s)")
+
+    container.bus.subscribe(TimerFired, _announce_timer, name="console-timer-banner")
+
     print(f"{settings.app_name} chat | provider '{selected.name}' | model '{selected.model}'")
+    if container.plugins.names:
+        print(f"tools: {', '.join(container.plugins.names)}")
     if memory.has_history:
         label = session.title or session.id[:8]
         print(f"(resumed conversation '{label}' - {memory.message_count} recent turns in context)")
@@ -127,20 +140,26 @@ async def run_console_chat(
             await container.sessions.rename(session.id, text[:_TITLE_MAX_CHARS])
             needs_title = False
 
+        turn_started_at = memory.message_count
         await memory.remember(ChatMessage.user(text))
         await memory.compact()
-
-        request = memory.context(system_prompt)
         recall_block = await _recall_memories(container.long_term, text)
-        if recall_block is not None:
-            request.insert(1, recall_block)  # right after the system prompt
 
-        print("assistant> ", end="", flush=True)
         try:
-            result = await _stream_reply(router, request, provider)
+            result = await _run_turn(
+                router=router,
+                registry=container.plugins,
+                memory=memory,
+                system_prompt=system_prompt,
+                recall_block=recall_block,
+                provider=provider,
+                settings=settings,
+            )
         except ProviderError as exc:
-            # Keep the transcript consistent with what the model actually saw.
-            await memory.forget_last()
+            # Roll the whole turn back so the stored transcript matches
+            # exactly what the model successfully saw.
+            while memory.message_count > turn_started_at:
+                await memory.forget_last()
             print(f"\n[error] {exc}\n")
             continue
         await memory.remember(result.message)
@@ -192,12 +211,59 @@ async def _run_maintenance(
         logger.opt(exception=True).warning("Memory maintenance failed; will retry next start")
 
 
+async def _run_turn(
+    *,
+    router: ModelRouter,
+    registry: PluginRegistry,
+    memory: ShortTermMemory,
+    system_prompt: str,
+    recall_block: ChatMessage | None,
+    provider: str | None,
+    settings: AppSettings,
+) -> ChatResult:
+    """One user turn: stream replies, executing tool rounds until text.
+
+    Intermediate tool-call turns and tool results are persisted as they
+    happen; the caller persists the final text message (and rolls the whole
+    turn back on ProviderError).
+    """
+    tools: Sequence[ToolSpec] = registry.tool_specs()
+    rounds = 0
+    while True:
+        request = memory.context(system_prompt)
+        if recall_block is not None:
+            request.insert(1, recall_block)  # right after the system prompt
+
+        print("assistant> ", end="", flush=True)
+        result = await _stream_reply(router, request, provider, tools=tools)
+        if result.finish_reason != "tool_calls" or not result.message.tool_calls:
+            return result
+
+        print()  # end the (possibly empty) assistant line
+        await memory.remember(result.message)
+        for call in result.message.tool_calls:
+            print(f"[tool] {call.name} {json.dumps(dict(call.arguments))[:120]}")
+            tool_message = await registry.execute(call)
+            print(f"[tool] -> {tool_message.content[:160]}")
+            await memory.remember(tool_message)
+
+        rounds += 1
+        if rounds >= settings.plugins.max_tool_rounds:
+            # Force a plain-text answer instead of looping forever.
+            logger.warning("Tool-round limit reached ({}); disabling tools", rounds)
+            tools = ()
+
+
 async def _stream_reply(
-    router: ModelRouter, request: list[ChatMessage], provider: str | None
+    router: ModelRouter,
+    request: list[ChatMessage],
+    provider: str | None,
+    *,
+    tools: Sequence[ToolSpec] = (),
 ) -> ChatResult:
     """Stream one reply to stdout and return the final result."""
     result: ChatResult | None = None
-    async for chunk in router.stream(request, provider=provider):
+    async for chunk in router.stream(request, provider=provider, tools=tools):
         if chunk.text:
             print(chunk.text, end="", flush=True)
         if chunk.result is not None:

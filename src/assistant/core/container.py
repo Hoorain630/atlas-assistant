@@ -31,6 +31,9 @@ from assistant.database.repositories import (
 from assistant.llm.router import ModelRouter
 from assistant.memory.embeddings import LocalOnnxEmbeddings
 from assistant.memory.long_term import LongTermMemory
+from assistant.plugins.api import PluginServices
+from assistant.plugins.loader import load_builtin_plugins
+from assistant.plugins.registry import PluginRegistry
 
 
 class Container:
@@ -47,6 +50,7 @@ class Container:
         messages: MessageRepository,
         profile: ProfileRepository,
         long_term: LongTermMemory | None,
+        plugins: PluginRegistry,
     ) -> None:
         self.settings = settings
         self.bus = bus
@@ -56,6 +60,7 @@ class Container:
         self.messages = messages
         self.profile = profile
         self.long_term = long_term
+        self.plugins = plugins
         self._closed = False
 
     @classmethod
@@ -111,6 +116,22 @@ class Container:
                 settings=settings.memory.long_term,
             )
 
+        plugins = PluginRegistry(
+            bus=bus, timeout_seconds=settings.plugins.execute_timeout_seconds
+        )
+        if settings.plugins.enabled:
+            services = PluginServices(settings=settings, db=db, bus=bus)
+            for plugin in load_builtin_plugins(services):
+                if plugin.metadata.name in settings.plugins.disabled:
+                    logger.info("Plugin '{}' disabled by configuration", plugin.metadata.name)
+                    continue
+                try:
+                    plugins.register(plugin)
+                except ValueError:
+                    logger.opt(exception=True).warning(
+                        "Skipping invalid plugin '{}'", plugin.metadata.name
+                    )
+
         logger.debug(
             "Container created (profile={}, debug={})", settings.profile, settings.debug
         )
@@ -123,6 +144,7 @@ class Container:
             messages=MessageRepository(db),
             profile=ProfileRepository(db),
             long_term=long_term,
+            plugins=plugins,
         )
 
     async def aclose(self) -> None:
@@ -130,6 +152,7 @@ class Container:
         if self._closed:
             return
         self._closed = True
+        await self.plugins.aclose()
         await self.llm.aclose()
         if self.long_term is not None:
             await self.long_term.aclose()

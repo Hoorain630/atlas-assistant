@@ -135,6 +135,21 @@ class LongTermMemorySettings(BaseModel):
     """Run consolidation + decay in the background when a chat starts."""
 
 
+class PluginSettings(BaseModel):
+    """The ``plugins`` configuration section."""
+
+    enabled: bool = True
+
+    execute_timeout_seconds: float = Field(default=30.0, gt=0)
+    """Hard per-call timeout; a hung plugin becomes an ERROR tool result."""
+
+    max_tool_rounds: int = Field(default=5, ge=1)
+    """Tool-call rounds per user turn before the model must answer in text."""
+
+    disabled: tuple[str, ...] = ()
+    """Plugin names discovered but not registered."""
+
+
 class MemorySettings(BaseModel):
     """The ``memory`` configuration section (short-term conversation window)."""
 
@@ -173,6 +188,7 @@ class AppSettings(BaseSettings):
     user: UserSettings = Field(default_factory=UserSettings)
     llm: LLMSettings = Field(default_factory=LLMSettings)
     memory: MemorySettings = Field(default_factory=MemorySettings)
+    plugins: PluginSettings = Field(default_factory=PluginSettings)
 
     @classmethod
     def settings_customise_sources(
