@@ -57,6 +57,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     new_session=args.new,
                 )
             )
+        elif args.command == "secrets":
+            return _run_secrets(args)
         else:
             asyncio.run(_run_service(profile=args.profile, debug=args.debug))
     except ConfigurationError as exc:
@@ -108,6 +110,20 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
         action="store_true",
         help="start a fresh conversation instead of resuming the latest one",
     )
+
+    secrets = subcommands.add_parser(
+        "secrets", parents=[common], help="manage encrypted API keys and other secrets"
+    )
+    secrets_actions = secrets.add_subparsers(dest="secrets_action", required=True)
+    secrets_actions.add_parser("list", parents=[common], help="list stored secret names")
+    set_secret = secrets_actions.add_parser(
+        "set", parents=[common], help="store a secret (value read from a hidden prompt)"
+    )
+    set_secret.add_argument("name", help="secret name, e.g. ANTHROPIC_API_KEY")
+    delete_secret = secrets_actions.add_parser(
+        "delete", parents=[common], help="remove a stored secret"
+    )
+    delete_secret.add_argument("name", help="secret name to remove")
     return parser.parse_args(argv)
 
 
@@ -163,6 +179,45 @@ async def _run_chat(
         # anyway, so an interrupted close must not mask the real cause.
         with contextlib.suppress(asyncio.CancelledError):
             await container.aclose()
+
+
+def _run_secrets(args: argparse.Namespace) -> int:
+    """Manage the encrypted secret store without booting the full app."""
+    import getpass
+
+    from assistant.core.config import load_settings
+    from assistant.security.secrets import SecretStoreError, create_secret_store
+
+    settings = load_settings(profile=args.profile)
+    store = create_secret_store(
+        backend=settings.security.secrets_backend,
+        directory=settings.data_dir / "secrets",
+    )
+    known = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "XAI_API_KEY")
+    try:
+        if args.secrets_action == "list":
+            present = [name for name in known if store.get_secret(name)]
+            print(f"secret store backend: {store.name}")
+            print("stored secrets: " + (", ".join(present) if present else "(none of the known)"))
+            print("(values are never displayed)")
+            return 0
+        if args.secrets_action == "set":
+            value = getpass.getpass(f"value for {args.name} (input hidden): ").strip()
+            if not value:
+                print("assistant: empty value; nothing stored", file=sys.stderr)
+                return 2
+            store.set_secret(args.name, value)
+            print(f"stored '{args.name}' in the {store.name} secret store.")
+            print("you can now remove it from .env - the secret store is the encrypted copy.")
+            return 0
+        if args.secrets_action == "delete":
+            store.delete_secret(args.name)
+            print(f"removed '{args.name}' from the {store.name} secret store (if it existed).")
+            return 0
+    except SecretStoreError as exc:
+        print(f"assistant: secret store error: {exc}", file=sys.stderr)
+        return 2
+    return 0
 
 
 def _install_signal_handlers(stop: asyncio.Event) -> None:

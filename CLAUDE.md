@@ -94,6 +94,14 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - Plugins never write raw SQL (notes → `NotesRepository`, migration v3) and publish user-facing async notifications as bus events (timer → `TimerFired`, printed by the REPL).
 - `risk="confirm"/"dangerous"` is recorded on events today; blocking on user approval arrives with the confirmation gate (brain phase).
 
+## Security rules (`security/`) — fail closed, always
+
+- **Permission policy** (`policy.py`): plugins declare `permissions`; the active profile's `security.permissions.allow`/`block` globs decide usability. **Block always wins**; every declared permission must pass. Enforced at the registry twice — blocked plugins aren't advertised as tools *and* a call that arrives anyway is refused.
+- **Confirmation** (`confirm.py`): `confirm`/`dangerous` risk pauses for a `ConfirmationProvider`. No provider, a timeout (`security.confirm_timeout_seconds`), or a raising provider **all deny** — dangerous actions never run un-approved. The console provides `ConsoleConfirmer` (y/n); GUI later.
+- **Secrets** (`secrets.py`): OS keyring preferred, Fernet-encrypted file fallback (`data/secrets/`). Nothing sensitive in plaintext. Provider keys resolve env/`.env` first, then the store (`resolve_api_key`); manage with `assistant secrets set|list|delete`. `secrets set` reads a hidden prompt (needs a real terminal — won't accept piped stdin).
+- **Audit** (`audit.py`): append-only `data/audit.jsonl`, one JSON object per *attempted* action (actor, event, action, redacted params, decision, outcome, confirmed_by, duration). Sensitive param keys are redacted; audit-write failure logs loudly but never blocks the action.
+- The registry is the single enforcement chokepoint: policy → confirmation → timeout/exception isolation, every attempt audited. `data/` (secrets, audit, db, chroma) is gitignored.
+
 ## Phase status
 
 - **Phase 0 (done)**: Poetry project, package skeleton, config system with profiles, Loguru + crash handlers, typed event bus, composition root, `python -m assistant` entry point with banner and clean Ctrl+C shutdown, smoke tests.
@@ -101,4 +109,5 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **Phase 3 persistence (done)**: SQLite engine + versioned migrations, typed async repositories (sessions/messages/profile), token-budgeted short-term memory with rolling summarization, chat loop persists + resumes across restarts.
 - **Phase 4 long-term memory (done)**: ChromaDB vector store behind a swappable embeddings interface (local ONNX default), LLM consolidation of idle sessions into typed importance-scored items, recall-before-every-call, decay/pruning, full round-trip tests.
 - **Phase 5 plugins (done)**: Plugin protocol + registry + auto-discovery loader, tool-call routing with timeout/error isolation and bus events, calculator/timer/notes reference plugins, chat tool rounds, PLUGIN_TEMPLATE.py.
-- **Next**: promote the tool loop into `brain/` proper with the confirmation gate for `confirm`/`dangerous` risk; voice pipeline.
+- **Phase 6 safety layer (done)**: permission policy (allow/block globs, block-wins, per-profile), confirmation flow (fail-closed CLI y/n), encrypted secret storage (keyring + Fernet file fallback, `assistant secrets`), append-only JSON audit log. Enforced at the registry chokepoint; three required proofs green.
+- **Next**: voice pipeline (wake word → STT → TTS); real system-automation plugins now that the safety layer gates them.

@@ -135,6 +135,28 @@ class LongTermMemorySettings(BaseModel):
     """Run consolidation + decay in the background when a chat starts."""
 
 
+class PermissionListSettings(BaseModel):
+    """Glob allow/block lists for plugin permissions. Block wins."""
+
+    allow: tuple[str, ...] = ("*",)
+    block: tuple[str, ...] = ()
+
+
+class SecuritySettings(BaseModel):
+    """The ``security`` configuration section (per-profile via overlays)."""
+
+    permissions: PermissionListSettings = Field(default_factory=PermissionListSettings)
+
+    confirm_timeout_seconds: float = Field(default=60.0, gt=0)
+    """Unanswered confirmation prompts deny after this long (fail-closed)."""
+
+    audit_enabled: bool = True
+    """Write every attempted action to data/audit.jsonl."""
+
+    secrets_backend: Literal["auto", "keyring", "file"] = "auto"
+    """'auto' prefers the OS keyring, falling back to an encrypted file."""
+
+
 class PluginSettings(BaseModel):
     """The ``plugins`` configuration section."""
 
@@ -189,6 +211,7 @@ class AppSettings(BaseSettings):
     llm: LLMSettings = Field(default_factory=LLMSettings)
     memory: MemorySettings = Field(default_factory=MemorySettings)
     plugins: PluginSettings = Field(default_factory=PluginSettings)
+    security: SecuritySettings = Field(default_factory=SecuritySettings)
 
     @classmethod
     def settings_customise_sources(

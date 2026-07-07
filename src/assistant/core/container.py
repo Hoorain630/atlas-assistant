@@ -34,6 +34,13 @@ from assistant.memory.long_term import LongTermMemory
 from assistant.plugins.api import PluginServices
 from assistant.plugins.loader import load_builtin_plugins
 from assistant.plugins.registry import PluginRegistry
+from assistant.security.audit import AuditLog
+from assistant.security.policy import PermissionPolicy
+from assistant.security.secrets import (
+    SecretStore,
+    configure_default_store,
+    create_secret_store,
+)
 
 
 class Container:
@@ -51,6 +58,8 @@ class Container:
         profile: ProfileRepository,
         long_term: LongTermMemory | None,
         plugins: PluginRegistry,
+        audit: AuditLog,
+        secrets: SecretStore,
     ) -> None:
         self.settings = settings
         self.bus = bus
@@ -61,6 +70,8 @@ class Container:
         self.profile = profile
         self.long_term = long_term
         self.plugins = plugins
+        self.audit = audit
+        self.secrets = secrets
         self._closed = False
 
     @classmethod
@@ -116,8 +127,28 @@ class Container:
                 settings=settings.memory.long_term,
             )
 
+        secrets = create_secret_store(
+            backend=settings.security.secrets_backend,
+            directory=settings.data_dir / "secrets",
+        )
+        configure_default_store(secrets)  # provider API keys resolve through it
+
+        audit = AuditLog(
+            settings.data_dir / "audit.jsonl",
+            enabled=settings.security.audit_enabled,
+            actor_profile=settings.profile,
+        )
+        policy = PermissionPolicy(
+            allow=settings.security.permissions.allow,
+            block=settings.security.permissions.block,
+        )
+
         plugins = PluginRegistry(
-            bus=bus, timeout_seconds=settings.plugins.execute_timeout_seconds
+            bus=bus,
+            timeout_seconds=settings.plugins.execute_timeout_seconds,
+            policy=policy,
+            audit=audit,
+            confirm_timeout_seconds=settings.security.confirm_timeout_seconds,
         )
         if settings.plugins.enabled:
             services = PluginServices(settings=settings, db=db, bus=bus)
@@ -145,6 +176,8 @@ class Container:
             profile=ProfileRepository(db),
             long_term=long_term,
             plugins=plugins,
+            audit=audit,
+            secrets=secrets,
         )
 
     async def aclose(self) -> None:

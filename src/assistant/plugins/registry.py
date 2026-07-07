@@ -1,9 +1,17 @@
 """The plugin registry: registration, tool-spec export, and safe dispatch.
 
-LLM tool calls are routed here. Dispatch is a direct call (tool calls need
-answers; the bus contract forbids request/response emulation), and every
-execution publishes ``PluginExecution*`` events on the bus - the same
-observable fact stream the audit trail consumes.
+LLM tool calls are routed here - this is the safety chokepoint. Dispatch
+is a direct call (tool calls need answers; the bus contract forbids
+request/response emulation); every execution publishes ``PluginExecution*``
+events on the bus and lands in the audit log.
+
+Enforcement, in order and fail-closed:
+
+1. Permission policy - checked twice: plugins the policy forbids are never
+   advertised as tools, and a call that arrives anyway is refused.
+2. Confirmation - ``confirm``/``dangerous`` risk pauses for an explicit
+   approval; no channel, a timeout, or an error all mean **deny**.
+3. Execution timeout and exception isolation.
 """
 
 from __future__ import annotations
@@ -23,24 +31,49 @@ from assistant.core.errors import EventBusError
 from assistant.llm.types import ChatMessage, ToolCall, ToolSpec
 from assistant.plugins.api import Plugin
 from assistant.plugins.events import (
+    PluginExecutionBlocked,
     PluginExecutionCompleted,
     PluginExecutionFailed,
     PluginExecutionStarted,
 )
+from assistant.security.audit import AuditLog
+from assistant.security.confirm import ConfirmationProvider, ConfirmationRequest
+from assistant.security.policy import PermissionPolicy
 
 _NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
 _PREVIEW_CHARS = 160
+
+_EVENT = "plugin.execute"
 
 
 class PluginRegistry:
     """Holds registered plugins and executes tool calls against them."""
 
-    def __init__(self, *, bus: EventBus, timeout_seconds: float = 30.0) -> None:
+    def __init__(
+        self,
+        *,
+        bus: EventBus,
+        timeout_seconds: float = 30.0,
+        policy: PermissionPolicy | None = None,
+        audit: AuditLog | None = None,
+        confirm_timeout_seconds: float = 60.0,
+    ) -> None:
         if timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive")
         self._bus = bus
         self._timeout = timeout_seconds
+        self._policy = policy if policy is not None else PermissionPolicy()
+        self._audit = audit
+        self._confirm_timeout = confirm_timeout_seconds
+        self._confirmer: ConfirmationProvider | None = None
         self._plugins: dict[str, Plugin] = {}
+
+    def set_confirmer(self, confirmer: ConfirmationProvider | None) -> None:
+        """Attach the UI channel that approves risky actions.
+
+        Without one, every ``confirm``/``dangerous`` action is denied.
+        """
+        self._confirmer = confirmer
 
     @property
     def names(self) -> tuple[str, ...]:
@@ -76,7 +109,11 @@ class PluginRegistry:
         )
 
     def tool_specs(self) -> tuple[ToolSpec, ...]:
-        """The registered plugins as LLM tool definitions."""
+        """Registered plugins as LLM tool definitions.
+
+        Least privilege: plugins the permission policy forbids are not
+        advertised at all - the model never learns they exist.
+        """
         return tuple(
             ToolSpec(
                 name=plugin.metadata.name,
@@ -84,13 +121,16 @@ class PluginRegistry:
                 parameters=plugin.parameters,
             )
             for plugin in self._plugins.values()
+            if self._policy.check(plugin.metadata.permissions).allowed
         )
 
     async def execute(self, call: ToolCall) -> ChatMessage:
-        """Run one tool call; always returns a tool-result message.
+        """Run one tool call through the safety gauntlet.
 
-        Plugin exceptions and timeouts become ``"ERROR: ..."`` results the
-        model can react to - a broken plugin can never crash a conversation.
+        Always returns a tool-result message: policy blocks, denied
+        confirmations, plugin exceptions, and timeouts all become
+        ``"ERROR: ..."`` results the model can react to. Every attempt is
+        audited, whether or not it ran.
         """
         plugin = self._plugins.get(call.name)
         risk = plugin.metadata.risk if plugin is not None else "safe"
@@ -107,19 +147,61 @@ class PluginRegistry:
             known = ", ".join(sorted(self._plugins)) or "(none)"
             text = f"ERROR: unknown tool '{call.name}'; available tools: {known}"
             await self._report_failure(call, text, timed_out=False)
+            await self._record(call, decision="unknown_tool", outcome="error", detail=text)
             return ChatMessage.tool_result(call.id, text)
 
+        # Gate 1: permission policy (re-checked here even though forbidden
+        # plugins are never advertised - the model may hallucinate a call).
+        decision = self._policy.check(plugin.metadata.permissions)
+        if not decision.allowed:
+            text = (
+                f"ERROR: tool '{call.name}' is blocked by the security policy "
+                f"({decision.reason})"
+            )
+            logger.warning("Blocked tool call '{}': {}", call.name, decision.reason)
+            await self._publish(
+                PluginExecutionBlocked(plugin=call.name, call_id=call.id, reason=decision.reason)
+            )
+            await self._record(
+                call, decision="blocked", outcome="blocked", detail=decision.reason
+            )
+            return ChatMessage.tool_result(call.id, text)
+
+        # Gate 2: explicit confirmation for risky actions. Fail-closed.
+        confirmed_by: str | None = None
+        if plugin.metadata.risk in ("confirm", "dangerous"):
+            approved, denial = await self._request_confirmation(call, risk)
+            if not approved:
+                text = (
+                    f"ERROR: tool '{call.name}' requires user confirmation "
+                    f"and was not approved ({denial.replace('_', ' ')})"
+                )
+                logger.warning("Unconfirmed tool call '{}': {}", call.name, denial)
+                await self._publish(
+                    PluginExecutionBlocked(plugin=call.name, call_id=call.id, reason=denial)
+                )
+                await self._record(call, decision=denial, outcome="blocked", detail=text)
+                return ChatMessage.tool_result(call.id, text)
+            confirmed_by = "user"
+
+        # Gate 3: bounded, exception-isolated execution.
         started = perf_counter()
         try:
             text = await asyncio.wait_for(plugin.execute(call.arguments), self._timeout)
         except TimeoutError:
             text = f"ERROR: tool '{call.name}' timed out after {self._timeout:g}s"
             await self._report_failure(call, text, timed_out=True)
+            await self._record(
+                call, decision="allowed", outcome="timeout", confirmed_by=confirmed_by, detail=text
+            )
             return ChatMessage.tool_result(call.id, text)
         except Exception as exc:
             logger.opt(exception=True).error("Plugin '{}' raised on execute", call.name)
             text = f"ERROR: tool '{call.name}' failed: {exc}"
             await self._report_failure(call, text, timed_out=False)
+            await self._record(
+                call, decision="allowed", outcome="error", confirmed_by=confirmed_by, detail=text
+            )
             return ChatMessage.tool_result(call.id, text)
 
         duration_ms = int((perf_counter() - started) * 1000)
@@ -131,8 +213,61 @@ class PluginRegistry:
                 result_preview=_preview(text),
             )
         )
+        await self._record(
+            call,
+            decision="allowed",
+            outcome="completed",
+            confirmed_by=confirmed_by,
+            duration_ms=duration_ms,
+            detail=_preview(text),
+        )
         logger.debug("Plugin '{}' completed in {}ms", call.name, duration_ms)
         return ChatMessage.tool_result(call.id, text)
+
+    async def _request_confirmation(self, call: ToolCall, risk: str) -> tuple[bool, str]:
+        """Ask the confirmation channel; every failure mode is a denial."""
+        if self._confirmer is None:
+            return False, "confirm_unavailable"
+        request = ConfirmationRequest(
+            action=call.name,
+            risk=risk,  # type: ignore[arg-type]
+            call_id=call.id,
+            params_preview=_preview(json.dumps(dict(call.arguments))),
+        )
+        try:
+            approved = await asyncio.wait_for(
+                self._confirmer.confirm(request), self._confirm_timeout
+            )
+        except TimeoutError:
+            return False, "confirm_timeout"
+        except Exception:
+            logger.opt(exception=True).warning("Confirmation channel failed; denying")
+            return False, "confirm_channel_error"
+        return (True, "") if approved else (False, "confirm_denied")
+
+    async def _record(
+        self,
+        call: ToolCall,
+        *,
+        decision: str,
+        outcome: str,
+        confirmed_by: str | None = None,
+        duration_ms: int | None = None,
+        detail: str = "",
+    ) -> None:
+        if self._audit is None:
+            return
+        await self._audit.record(
+            event=_EVENT,
+            action=call.name,
+            params=call.arguments,
+            decision=decision,
+            outcome=outcome,
+            call_id=call.id,
+            confirmed_by=confirmed_by,
+            duration_ms=duration_ms,
+            detail=detail,
+        )
 
     async def aclose(self) -> None:
         """Release plugin resources (optional per-plugin ``aclose``). Idempotent."""

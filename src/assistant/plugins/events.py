@@ -39,6 +39,15 @@ class PluginExecutionFailed(Event):
 
 
 @dataclass(frozen=True, kw_only=True)
+class PluginExecutionBlocked(Event):
+    """The safety layer refused a call (policy or missing confirmation)."""
+
+    plugin: str
+    call_id: str
+    reason: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class TimerFired(Event):
     """A countdown set via the timer plugin has elapsed."""
 

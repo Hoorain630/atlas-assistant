@@ -30,6 +30,7 @@ from assistant.memory.short_term import ShortTermMemory, Summarizer
 from assistant.memory.summarizer import llm_summarizer
 from assistant.plugins.events import TimerFired
 from assistant.plugins.registry import PluginRegistry
+from assistant.security.confirm import ConfirmationRequest
 
 _INTRO_COMMANDS = "Type /exit to quit, /new for a fresh conversation."
 
@@ -100,6 +101,8 @@ async def run_console_chat(
         print(f"\n[timer] '{event.label}' finished ({event.seconds:g}s)")
 
     container.bus.subscribe(TimerFired, _announce_timer, name="console-timer-banner")
+    container.plugins.set_confirmer(ConsoleConfirmer())
+    container.plugins.set_confirmer(ConsoleConfirmer())
 
     print(f"{settings.app_name} chat | provider '{selected.name}' | model '{selected.model}'")
     if container.plugins.names:
@@ -209,6 +212,20 @@ async def _run_maintenance(
         raise
     except Exception:
         logger.opt(exception=True).warning("Memory maintenance failed; will retry next start")
+
+
+class ConsoleConfirmer:
+    """CLI y/n approval for risky actions. Anything but 'y'/'yes' denies."""
+
+    async def confirm(self, request: ConfirmationRequest) -> bool:
+        print(
+            f"\n[confirm] {request.risk.upper()} action '{request.action}' "
+            f"wants to run with: {request.params_preview}"
+        )
+        answer = (await _ainput("    approve? [y/N] ")).strip().lower()
+        approved = answer in ("y", "yes")
+        print("    approved." if approved else "    denied.")
+        return approved
 
 
 async def _run_turn(

@@ -6,7 +6,6 @@ Uses the unified Gen AI SDK - not the deprecated ``google-generativeai``.
 
 from __future__ import annotations
 
-import os
 from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
@@ -27,6 +26,7 @@ from assistant.llm.types import (
     ToolSpec,
     Usage,
 )
+from assistant.security.secrets import resolve_api_key
 
 _FINISH_REASONS: dict[str, FinishReason] = {
     "STOP": "stop",
@@ -63,11 +63,11 @@ class GeminiAdapter:
             raise ConfigurationError(
                 f"LLM provider {name!r}: 'api_key_env' is required for type 'gemini'"
             )
-        api_key = os.environ.get(settings.api_key_env)
+        api_key = resolve_api_key(settings.api_key_env)
         if not api_key:
             raise ConfigurationError(
-                f"LLM provider {name!r}: environment variable "
-                f"'{settings.api_key_env}' is not set (add it to .env)"
+                f"LLM provider {name!r}: '{settings.api_key_env}' not found - store it "
+                f"with 'assistant secrets set {settings.api_key_env}' (or set it in .env)"
             )
         http_options: genai_types.HttpOptions | None = None
         if settings.base_url:

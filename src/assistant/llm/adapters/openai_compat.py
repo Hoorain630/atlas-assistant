@@ -8,7 +8,6 @@ format - Groq, OpenRouter, Ollama, and LM Studio are config entries with a
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import AsyncIterator, Sequence
 from typing import Any, ClassVar, Self
 
@@ -27,6 +26,7 @@ from assistant.llm.types import (
     ToolSpec,
     Usage,
 )
+from assistant.security.secrets import resolve_api_key
 
 _FINISH_REASONS: dict[str, FinishReason] = {
     "stop": "stop",
@@ -89,11 +89,11 @@ class OpenAICompatAdapter:
         api_key: str | None = None
         key_env = settings.api_key_env or cls._DEFAULT_API_KEY_ENV
         if key_env:
-            api_key = os.environ.get(key_env)
+            api_key = resolve_api_key(key_env)
             if not api_key:
                 raise ConfigurationError(
-                    f"LLM provider {name!r}: environment variable "
-                    f"'{key_env}' is not set (add it to .env)"
+                    f"LLM provider {name!r}: '{key_env}' not found - store it with "
+                    f"'assistant secrets set {key_env}' (or set it in .env)"
                 )
         client = AsyncOpenAI(
             api_key=api_key or "not-needed",
