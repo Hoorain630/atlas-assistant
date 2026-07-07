@@ -40,4 +40,8 @@ MIGRATIONS: tuple[str, ...] = (
         updated_at TEXT NOT NULL
     );
     """,
+    # 1 -> 2: long-term memory consolidation bookkeeping.
+    """
+    ALTER TABLE sessions ADD COLUMN consolidated_at TEXT;
+    """,
 )

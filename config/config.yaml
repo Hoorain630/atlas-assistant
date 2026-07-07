@@ -28,6 +28,15 @@ defaults:
     min_recent_messages: 4      # never compact away the last N messages
     summarize_on_overflow: true # use the LLM to fold old turns into a summary
     summary_max_tokens: 512
+    long_term:
+      enabled: true             # semantic memory (local ChromaDB + local embeddings)
+      recall_limit: 4           # memories injected into context per turn
+      min_similarity: 0.25      # ignore matches weaker than this
+      dedupe_similarity: 0.9    # near-identical stores update instead of duplicating
+      half_life_days: 30        # recency half-life for ranking and decay
+      prune_below: 0.2          # decay deletes items whose aged importance drops below
+      consolidate_after_idle_minutes: 240
+      consolidate_on_start: true
   llm:
     # Which provider `assistant chat` (and later the agent) uses by default.
     # Switching providers is an edit here - never a code change.

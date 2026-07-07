@@ -108,6 +108,33 @@ class LLMSettings(BaseModel):
         return self
 
 
+class LongTermMemorySettings(BaseModel):
+    """The ``memory.long_term`` configuration section (semantic memory)."""
+
+    enabled: bool = True
+
+    recall_limit: int = Field(default=4, ge=1)
+    """Maximum long-term memories injected into context per turn."""
+
+    min_similarity: float = Field(default=0.25, ge=0.0, le=1.0)
+    """Cosine-similarity floor below which a memory is never recalled."""
+
+    dedupe_similarity: float = Field(default=0.9, ge=0.0, le=1.0)
+    """Storing text at least this similar to an existing item updates it instead."""
+
+    half_life_days: float = Field(default=30.0, gt=0.0)
+    """Recency half-life used for recall ranking and importance decay."""
+
+    prune_below: float = Field(default=0.2, ge=0.0, le=1.0)
+    """Decay routine deletes items whose decayed importance falls below this."""
+
+    consolidate_after_idle_minutes: int = Field(default=240, ge=0)
+    """A session must be idle this long before it is condensed into memories."""
+
+    consolidate_on_start: bool = True
+    """Run consolidation + decay in the background when a chat starts."""
+
+
 class MemorySettings(BaseModel):
     """The ``memory`` configuration section (short-term conversation window)."""
 
@@ -122,6 +149,8 @@ class MemorySettings(BaseModel):
 
     summary_max_tokens: int = Field(default=512, ge=64)
     """Output cap for the summarization call."""
+
+    long_term: LongTermMemorySettings = Field(default_factory=LongTermMemorySettings)
 
 
 class AppSettings(BaseSettings):

@@ -75,6 +75,21 @@ class SessionRepository:
             (summary, through_seq, _now_iso(), session_id),
         )
 
+    async def list_idle_unconsolidated(self, *, before: datetime) -> list[Session]:
+        """Sessions never consolidated into long-term memory, idle since *before*."""
+        rows = await self._db.fetch_all(
+            "SELECT * FROM sessions WHERE consolidated_at IS NULL AND updated_at < ?"
+            " ORDER BY updated_at",
+            (before.isoformat(),),
+        )
+        return [_to_session(row) for row in rows]
+
+    async def mark_consolidated(self, session_id: str) -> None:
+        """Record that this session's content now lives in long-term memory."""
+        await self._db.execute(
+            "UPDATE sessions SET consolidated_at = ? WHERE id = ?", (_now_iso(), session_id)
+        )
+
     async def delete(self, session_id: str) -> None:
         """Delete a session and (via FK cascade) all its messages."""
         await self._db.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
@@ -166,6 +181,7 @@ class ProfileRepository:
 
 
 def _to_session(row: aiosqlite.Row) -> Session:
+    consolidated_at = row["consolidated_at"]
     return Session(
         id=str(row["id"]),
         title=str(row["title"]),
@@ -174,6 +190,9 @@ def _to_session(row: aiosqlite.Row) -> Session:
         summary_through_seq=int(row["summary_through_seq"]),
         created_at=datetime.fromisoformat(str(row["created_at"])),
         updated_at=datetime.fromisoformat(str(row["updated_at"])),
+        consolidated_at=(
+            datetime.fromisoformat(str(consolidated_at)) if consolidated_at is not None else None
+        ),
     )
 
 

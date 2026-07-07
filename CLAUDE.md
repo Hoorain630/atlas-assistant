@@ -76,9 +76,19 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - `assistant chat` resumes the latest session by default; `--new` (or `/new` in-REPL) starts fresh; the first user message becomes the session title.
 - DB tests run against a `tmp_path` SQLite file with the engine closed in the fixture — never against `data/assistant.db`.
 
+## Long-term memory rules (`memory/long_term.py`, ChromaDB)
+
+- Vector store: Chroma `PersistentClient` at `data/chroma`, cosine space, collection `memories`. **We always supply vectors** via the injected `EmbeddingProvider` (`memory/embeddings.py`) — Chroma never embeds. Default provider: local ONNX MiniLM (`all-MiniLM-L6-v2`, 384-dim, downloads once to `~/.cache/chroma`). Swapping the embedding model invalidates the store — delete `data/chroma` and let consolidation rebuild.
+- Items are typed (`fact|preference|project|task|goal`) with importance 0..1 (assigned by the extractor LLM, clamped). Near-duplicate stores (similarity ≥ `dedupe_similarity`) update the existing item (max importance) instead of accumulating clones.
+- Recall ranks by `0.6·similarity + 0.25·recency + 0.15·importance`, filters below `min_similarity`, and bumps access stats on winners. The chat loop injects recalled items as a system block **before every LLM call**; recall failures degrade to no recall, never block a turn.
+- Consolidation (`memory/consolidator.py`) condenses idle, never-consolidated sessions into items via the LLM (strict JSON array; malformed elements skipped, non-array replies retried later). Runs as a background task at chat start (with the active session excluded), followed by `decay()`, which deletes items whose importance halves every `half_life_days` since last access and lands below `prune_below`.
+- **Chroma's lazy open must stay serialized** (`asyncio.Lock` in `_ensure_open`): concurrent `PersistentClient` creations for one path corrupt its process-wide system registry. `aclose()` clears Chroma's system cache so the same path can reopen in-process (tests rely on this).
+- Long-term tests use the deterministic `FakeEmbeddings` from `tests/memory/conftest.py` (bag-of-words vectors) — never download the real model in the suite.
+
 ## Phase status
 
 - **Phase 0 (done)**: Poetry project, package skeleton, config system with profiles, Loguru + crash handlers, typed event bus, composition root, `python -m assistant` entry point with banner and clean Ctrl+C shutdown, smoke tests.
 - **Phase 1 LLM layer (done)**: `LLMProvider` protocol + normalized types, Anthropic + Gemini + OpenAI-compatible adapters with tool calling, config-driven `ModelRouter` with bus telemetry, `assistant chat` streaming REPL, mocked-HTTP adapter tests + router tests.
 - **Phase 3 persistence (done)**: SQLite engine + versioned migrations, typed async repositories (sessions/messages/profile), token-budgeted short-term memory with rolling summarization, chat loop persists + resumes across restarts.
-- **Next**: `brain/` conversation loop with tool execution; long-term vector memory (ChromaDB).
+- **Phase 4 long-term memory (done)**: ChromaDB vector store behind a swappable embeddings interface (local ONNX default), LLM consolidation of idle sessions into typed importance-scored items, recall-before-every-call, decay/pruning, full round-trip tests.
+- **Next**: `brain/` conversation loop with tool execution.

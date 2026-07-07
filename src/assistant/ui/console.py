@@ -12,12 +12,17 @@ surface here, not diagnostics. Logs still flow through the Loguru sinks.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import threading
+
+from loguru import logger
 
 from assistant.core.container import Container
 from assistant.llm.errors import ProviderError
 from assistant.llm.router import ModelRouter
 from assistant.llm.types import ChatMessage, ChatResult
+from assistant.memory.consolidator import Consolidator, llm_extractor
+from assistant.memory.long_term import LongTermMemory
 from assistant.memory.short_term import ShortTermMemory, Summarizer
 from assistant.memory.summarizer import llm_summarizer
 
@@ -69,6 +74,22 @@ async def run_console_chat(
         app_name=settings.app_name, display_name=settings.user.display_name
     )
 
+    # Background maintenance: condense idle sessions into long-term memories
+    # and prune stale ones. Never blocks the REPL.
+    maintenance: asyncio.Task[None] | None = None
+    if container.long_term is not None and settings.memory.long_term.consolidate_on_start:
+        consolidator = Consolidator(
+            sessions=container.sessions,
+            messages=container.messages,
+            long_term=container.long_term,
+            settings=settings.memory.long_term,
+            extractor=llm_extractor(router, provider=provider),
+        )
+        maintenance = asyncio.create_task(
+            _run_maintenance(consolidator, container.long_term, exclude_ids={session.id}),
+            name="memory-maintenance",
+        )
+
     print(f"{settings.app_name} chat | provider '{selected.name}' | model '{selected.model}'")
     if memory.has_history:
         label = session.title or session.id[:8]
@@ -109,9 +130,14 @@ async def run_console_chat(
         await memory.remember(ChatMessage.user(text))
         await memory.compact()
 
+        request = memory.context(system_prompt)
+        recall_block = await _recall_memories(container.long_term, text)
+        if recall_block is not None:
+            request.insert(1, recall_block)  # right after the system prompt
+
         print("assistant> ", end="", flush=True)
         try:
-            result = await _stream_reply(router, memory.context(system_prompt), provider)
+            result = await _stream_reply(router, request, provider)
         except ProviderError as exc:
             # Keep the transcript consistent with what the model actually saw.
             await memory.forget_last()
@@ -122,7 +148,48 @@ async def run_console_chat(
             print("\n[note] reply truncated by the max_tokens limit", end="")
         print("\n")
 
+    if maintenance is not None and not maintenance.done():
+        maintenance.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await maintenance
     print("Bye.")
+
+
+async def _recall_memories(
+    long_term: LongTermMemory | None, query: str
+) -> ChatMessage | None:
+    """Relevant long-term memories as a context block; None if unavailable.
+
+    Retrieval failures degrade to no recall - they must never block a turn.
+    """
+    if long_term is None:
+        return None
+    try:
+        recalled = await long_term.recall(query)
+    except Exception:
+        logger.opt(exception=True).warning("Long-term memory recall failed; continuing without")
+        return None
+    if not recalled:
+        return None
+    lines = "\n".join(f"- [{r.item.kind}] {r.item.text}" for r in recalled)
+    return ChatMessage.system(
+        "Relevant long-term memories about the user (from prior conversations):\n" + lines
+    )
+
+
+async def _run_maintenance(
+    consolidator: Consolidator, long_term: LongTermMemory, *, exclude_ids: set[str]
+) -> None:
+    """Consolidate idle sessions, then prune decayed memories. Best-effort."""
+    try:
+        stored = await consolidator.run_once(exclude_ids=exclude_ids)
+        pruned = await long_term.decay()
+        if stored or pruned:
+            logger.info("Memory maintenance: {} memories stored, {} pruned", stored, pruned)
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        logger.opt(exception=True).warning("Memory maintenance failed; will retry next start")
 
 
 async def _stream_reply(

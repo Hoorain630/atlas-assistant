@@ -29,6 +29,8 @@ from assistant.database.repositories import (
     SessionRepository,
 )
 from assistant.llm.router import ModelRouter
+from assistant.memory.embeddings import LocalOnnxEmbeddings
+from assistant.memory.long_term import LongTermMemory
 
 
 class Container:
@@ -44,6 +46,7 @@ class Container:
         sessions: SessionRepository,
         messages: MessageRepository,
         profile: ProfileRepository,
+        long_term: LongTermMemory | None,
     ) -> None:
         self.settings = settings
         self.bus = bus
@@ -52,6 +55,7 @@ class Container:
         self.sessions = sessions
         self.messages = messages
         self.profile = profile
+        self.long_term = long_term
         self._closed = False
 
     @classmethod
@@ -97,6 +101,16 @@ class Container:
         db = Database(settings.data_dir / "assistant.db")
         await db.open()
 
+        # Constructed eagerly but opens lazily: chromadb and the embedding
+        # model are only loaded when memory is actually used.
+        long_term: LongTermMemory | None = None
+        if settings.memory.long_term.enabled:
+            long_term = LongTermMemory(
+                path=settings.data_dir / "chroma",
+                embeddings=LocalOnnxEmbeddings(),
+                settings=settings.memory.long_term,
+            )
+
         logger.debug(
             "Container created (profile={}, debug={})", settings.profile, settings.debug
         )
@@ -108,6 +122,7 @@ class Container:
             sessions=SessionRepository(db),
             messages=MessageRepository(db),
             profile=ProfileRepository(db),
+            long_term=long_term,
         )
 
     async def aclose(self) -> None:
@@ -116,6 +131,8 @@ class Container:
             return
         self._closed = True
         await self.llm.aclose()
+        if self.long_term is not None:
+            await self.long_term.aclose()
         await self.db.close()
         await self.bus.aclose()
         logger.debug("Container closed")
