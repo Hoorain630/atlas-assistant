@@ -51,7 +51,7 @@ defaults:
     tts_speed: normal           # slow | normal | fast (sonic-2+)
     tts_emotion:                # e.g. content|excited|calm (needs sonic-3+; blank on sonic-2)
     tts_volume:                 # generation_config volume (needs sonic-3+)
-    provider:                   # LLM provider for voice (blank = llm.default)
+    provider: groq              # LLM provider for voice (fast, low-latency; blank = llm.default)
     max_reply_tokens: 512
     # Streaming mode: hands-free wake word -> VAD -> partial STT -> streaming TTS.
     mode: streaming             # streaming | simple (auto-falls back to simple on init failure)
