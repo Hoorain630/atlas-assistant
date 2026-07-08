@@ -10,8 +10,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from loguru import logger
+
 from assistant.agents.base import SpecialistAgent
 from assistant.core.bus import EventBus
+from assistant.llm.errors import ProviderError
 from assistant.llm.router import ModelRouter
 from assistant.llm.types import ChatMessage, ToolSpec
 from assistant.plugins.registry import PluginRegistry
@@ -52,9 +55,19 @@ class ExecutionAgent(SpecialistAgent):
         ]
         rounds = 0
         while True:
-            result = await self._router.generate(
-                messages, provider=self._provider, tools=tools, max_tokens=self._max_tokens
-            )
+            try:
+                result = await self._router.generate(
+                    messages, provider=self._provider, tools=tools, max_tokens=self._max_tokens
+                )
+            except ProviderError:
+                if tools:
+                    # Some providers (e.g. Groq/Llama) intermittently emit a
+                    # malformed tool call the API rejects. Degrade gracefully to
+                    # a plain text answer instead of failing the whole turn.
+                    logger.warning("tool-enabled generation failed; retrying without tools")
+                    tools = ()
+                    continue
+                raise
             if result.finish_reason != "tool_calls" or not result.message.tool_calls:
                 return result.message.content
             messages.append(result.message)
