@@ -145,6 +145,16 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
   - **AEC (`aec.py`, `EchoCanceller`)**: WebRTC APM/AEC3 via `aec-audio-processing` (only lib with a Windows/3.13 wheel; webrtc-audio-processing + speexdsp are source-only). 10 ms/160-sample int16 frames: `process_reference(far)` then `process_capture(near)->cleaned`. Speaker taps the exact output frames into a `ReferenceTap` (FIFO); `barge_in.py` `BargeInMonitor` runs AEC then **webrtcvad on the *cleaned* signal** (never raw mic) → `SpeechGate` → stop. **No AEC backend → `EchoCanceller` raises `VoiceError` → session disables barge-in (= `barge_in: false`) with a clear log, never crashes.** Full-duplex still needs a live speaker+mic check; `aec_stream_delay_ms` may need per-machine tuning.
   - Streaming deps = **`voice-streaming` extra** (realtimestt→torch CPU, openwakeword, webrtcvad-wheels, aec-audio-processing); lazy-imported.
 
+## Web capabilities (`web/`) + plugins
+
+- **`web/` capability layer**: each capability is a thin client with its network call isolated (mockable) and failures wrapped in `WebError(kind=...)`; backends are **lazy-imported**, so the web plugins register even without the `web` extra and fail gracefully at call time. Shared async HTTP in `web/http.py`.
+- **Keyless data sources**: search/news = DuckDuckGo (`ddgs`, rate-limited → graceful); Wikipedia REST/action API; weather = Open-Meteo (geocode + current); stocks = **Yahoo Finance chart API** (Stooq 404'd); crypto = CoinGecko; YouTube search = `yt-dlp` flat extraction.
+- **Plugins** (`plugins/builtin/`, all permission `network`, safe-tier unless noted): `web_search` (search|news), `wikipedia`, `weather`, `finance` (stock|crypto), `youtube`, `download`, `browser`. All extend `_web_base.WebPlugin` (funnels `WebError` → `"ERROR: ..."`).
+  - **`download`**: `risk_for` = safe inside `web.downloads_dir`, else **confirm** (Phase-6 gate); `metadata.risk="dangerous"` fail-closed default.
+  - **`browser`** (Playwright, `web/browser.py` `BrowserService`): headless Chromium in a fresh logged-out context, single reused page, actions navigate/read/click/type; needs `playwright install chromium`; cleaned up via the plugin's `aclose` (registry calls optional per-plugin aclose).
+- **Research mode** (`web/research.py` `ResearchEngine`): search → read top results (trafilatura + fallback) → LLM synthesis with inline `[n]` citations + a Sources list. The **Research agent now uses it** (built in `build_pipeline`), degrading to a model-knowledge answer on `WebError`.
+- `web` extra: ddgs, trafilatura, yt-dlp, playwright, httpx. Config: `web` section.
+
 ## Agent layer (`agents/`)
 
 - Event-driven multi-agent pipeline; **agents talk ONLY over the Phase-1 bus — no agent imports another agent** (they may import shared capabilities: router, registry, long_term). Composition root is `pipeline.build_pipeline(container, provider)`.
@@ -182,4 +192,5 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **Phase 12 agent layer (done)**: bus-only multi-agent pipeline — Coordinator routes to Execution/Research(stub)/Vision/Memory/Reasoning specialists + thin Voice state agent; `assistant chat` uses it, `--simple` keeps the single-LLM loop. Live: real Groq LLM routed 6/6 intents; end-to-end turn answered. Research real impl = Phase 15.
 - **Phase 13 desktop shell (done)**: PySide6 glass UI (`assistant desktop`) — floating bubble, chat window wired to the agent pipeline, state-driven voice visualizer/mic, smooth bubble↔window animation; qasync bridges Qt+asyncio.
 - **Phase 14 admin screens (done)**: Settings/Plugins/Memory/Logs/Dashboard in a tabbed AdminWindow (gear button), backed by `AdminData`; API keys → encrypted secret store, config edits via comment-preserving ruamel. Offscreen-render + real-container reads verified. Default LLM provider fixed to groq (no anthropic key) + Execution agent degrades gracefully on flaky tool-calling.
-- **Next**: GUI confirmation dialog (last desktop piece); Phase 15 Research (web search); agent short-term context/memory continuity; vision follow-up (icon/chart detection); voice custom wake models + token→TTS streaming.
+- **Phase 15 web plugins (done)**: search/news/wiki, weather, stocks/crypto, YouTube, downloads (confirm-gated outside the downloads folder), Playwright browser automation, and research mode (cited synthesis) wired into the Research agent. All keyless; live-verified against real services.
+- **Next**: GUI confirmation dialog (last desktop piece); agent short-term context/memory continuity; vision follow-up (icon/chart detection); voice custom wake models + token→TTS streaming.
