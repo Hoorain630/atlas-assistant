@@ -211,6 +211,19 @@ class VisionSettings(BaseModel):
     """Cap on pages read by PDF text extraction."""
 
 
+class WebSettings(BaseModel):
+    """The ``web`` configuration section (search, downloads, browser, research)."""
+
+    downloads_dir: Path = Path("downloads")
+    """Designated downloads folder; saving outside it requires confirmation."""
+
+    search_max_results: int = Field(default=8, ge=1)
+    research_max_sources: int = Field(default=4, ge=1)
+    research_provider: str | None = None  # LLM for synthesis (None = llm.default)
+    youtube_max_results: int = Field(default=5, ge=1)
+    browser_headless: bool = True
+
+
 class VoiceSettings(BaseModel):
     """The ``voice`` configuration section (push-to-talk STT/TTS loop)."""
 
@@ -326,6 +339,7 @@ class AppSettings(BaseSettings):
     automation: AutomationSettings = Field(default_factory=AutomationSettings)
     vision: VisionSettings = Field(default_factory=VisionSettings)
     voice: VoiceSettings = Field(default_factory=VoiceSettings)
+    web: WebSettings = Field(default_factory=WebSettings)
 
     @classmethod
     def settings_customise_sources(

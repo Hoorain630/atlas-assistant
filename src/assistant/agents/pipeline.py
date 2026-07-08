@@ -23,6 +23,8 @@ from assistant.agents.vision import VisionAgent
 from assistant.agents.voice import VoiceAgent
 from assistant.core.bus import EventBus, Subscription
 from assistant.core.container import Container
+from assistant.web.research import PageFetcher, ResearchEngine
+from assistant.web.search import DdgsSearch
 
 
 class AgentPipeline:
@@ -86,11 +88,19 @@ def build_pipeline(container: Container, *, provider: str | None = None) -> Agen
     classifier = LLMClassifier(router, provider=provider)
     planner = LLMPlanner(router, provider=provider)
 
+    research_engine = ResearchEngine(
+        router,
+        DdgsSearch(),
+        PageFetcher(),
+        provider=container.settings.web.research_provider or provider,
+        max_sources=container.settings.web.research_max_sources,
+    )
+
     voice = VoiceAgent(bus)
     agents: list[Agent] = [
         CoordinatorAgent(bus, classifier),
         ExecutionAgent(bus, router=router, registry=container.plugins, provider=provider),
-        ResearchAgent(bus, router=router, provider=provider),
+        ResearchAgent(bus, router=router, engine=research_engine, provider=provider),
         VisionAgent(bus, registry=container.plugins),
         MemoryAgent(bus, long_term=container.long_term),
         ReasoningAgent(bus, planner),

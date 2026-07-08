@@ -66,6 +66,16 @@ desktop = [
     "ruamel.yaml (>=0.18,<1.0)",  # comment-preserving config.yaml edits from Settings
 ]
 
+# Web-facing plugins: search/news/wiki, weather, markets, YouTube, downloads,
+# Playwright browser automation, and research-mode synthesis.
+web = [
+    "httpx (>=0.27,<1.0)",
+    "ddgs (>=6.0,<12.0)",           # keyless DuckDuckGo search/news (maintained fork)
+    "trafilatura (>=1.12,<3.0)",    # main-content extraction for research reading
+    "yt-dlp (>=2024.1.0)",          # keyless YouTube search + downloads
+    "playwright (>=1.40,<2.0)",     # browser automation (needs 'playwright install chromium')
+]
+
 [project.scripts]
 assistant = "assistant.__main__:main"
 
@@ -131,6 +141,11 @@ module = [
     "openwakeword",
     "aec_audio_processing",
     "qasync",
+    "ddgs",
+    "ddgs.*",
+    "trafilatura",
+    "yt_dlp",
+    "playwright.*",
 ]
 ignore_missing_imports = true
 
