@@ -211,6 +211,29 @@ class VisionSettings(BaseModel):
     """Cap on pages read by PDF text extraction."""
 
 
+class VoiceSettings(BaseModel):
+    """The ``voice`` configuration section (push-to-talk STT/TTS loop)."""
+
+    # Speech-to-text (local Whisper via faster-whisper / CTranslate2).
+    stt_model: str = "small"          # tiny | base | small | medium | large-v3 | distil-*
+    stt_device: str = "auto"          # cpu | cuda | auto
+    stt_compute_type: str = "int8"    # int8 (CPU) | float16 (GPU)
+    stt_language: str | None = None   # None = auto-detect
+    sample_rate: int = Field(default=16000, ge=8000)  # Whisper expects 16 kHz
+
+    push_to_talk_key: str = "space"   # hold to record
+    min_audio_seconds: float = Field(default=0.3, gt=0)  # ignore accidental taps
+
+    # Text-to-speech (Cartesia, non-streaming request/response).
+    tts_model: str = "sonic-2"
+    tts_voice_id: str = "694f9389-aac1-45b6-b726-9d9369183238"  # a public Cartesia voice
+    tts_sample_rate: int = Field(default=44100, ge=8000)
+    tts_api_key_env: str = "CARTESIA_API_KEY"
+
+    provider: str | None = None       # LLM provider for voice (None = llm.default)
+    max_reply_tokens: int = Field(default=512, ge=1)
+
+
 class PluginSettings(BaseModel):
     """The ``plugins`` configuration section."""
 
@@ -268,6 +291,7 @@ class AppSettings(BaseSettings):
     security: SecuritySettings = Field(default_factory=SecuritySettings)
     automation: AutomationSettings = Field(default_factory=AutomationSettings)
     vision: VisionSettings = Field(default_factory=VisionSettings)
+    voice: VoiceSettings = Field(default_factory=VoiceSettings)
 
     @classmethod
     def settings_customise_sources(

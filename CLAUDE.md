@@ -9,6 +9,7 @@ poetry install                 # deps + editable install (needs Python 3.13)
 poetry run assistant           # run the service (or: poetry run python -m assistant)
 poetry run assistant -p dev    # run with the 'dev' profile (--debug also available)
 poetry run assistant chat      # interactive terminal chat (--provider overrides llm.default)
+poetry run assistant listen    # push-to-talk voice loop (needs the 'voice' extra + CARTESIA_API_KEY)
 poetry run pytest              # tests
 poetry run ruff check .        # lint
 poetry run ruff format .       # format
@@ -129,6 +130,16 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - PDF: `vision/pdf.py` via pypdf — embedded text layer only; scanned/image-only PDFs report "no text layer" (PDF-page OCR is the later follow-up).
 - Plugins: `vision` (describe/ocr, perm `system.screen`) and `pdf` (perm `system.files`), both safe-tier. `PluginServices` now carries `llm` (the router) for plugins that call models. Backends are the `vision` extra (`poetry install --extras vision`); lazy-imported, missing → `AutomationError(backend_missing)`.
 
+## Voice (`voice/`)
+
+- Basic **non-streaming push-to-talk** loop (`assistant listen`). Hold a hotkey → record → transcribe (local Whisper) → chat pipeline → Cartesia TTS → play. Wake words and streaming are the deliberate next step.
+- **STT = faster-whisper** (CTranslate2), local/offline, int8 CPU by default; model loads once at startup. `WhisperTranscriber.transcribe(np_float32_16k)` off the loop.
+- **Mic/speaker = sounddevice**; **hotkey = pynput** (global press/release, auto-repeat debounced, thread-hops to the loop via `call_soon_threadsafe`). `resolve_key_spec` is the pure/tested part.
+- **TTS = Cartesia** non-streaming: `client.tts.bytes(model_id, transcript, voice_id, output_format=raw pcm_f32le)` → `np.frombuffer` → `sd.play`. Key via `resolve_api_key(CARTESIA_API_KEY)` (env → secret store, same path as LLM keys).
+- **`VoiceLoop`** (`voice/pipeline.py`) is the state machine: `idle→recording→processing→idle`; presses during processing are ignored; every failure (VoiceError/ProviderError/unexpected) is caught, reported, and returns to idle. All backends are injected, so the loop is fully unit-tested without hardware.
+- **`Conversation`** (`brain/conversation.py`) is the reusable **non-streaming** Phases-2-4 turn processor (session + short-term memory + long-term recall + `router.generate` + persist + rollback-on-ProviderError + first-message titling). Voice uses it; the console still streams/does tool rounds itself. Shared `recall_context` now lives in `memory/recall.py` (console adopted it).
+- Backends are the `voice` extra (`poetry install --extras voice`: faster-whisper, sounddevice, pynput, cartesia); lazy-imported, missing → `VoiceError(backend_missing)` with an install hint. Voice replies use a spoken-style system prompt (short, no markdown).
+
 ## Phase status
 
 - **Phase 0 (done)**: Poetry project, package skeleton, config system with profiles, Loguru + crash handlers, typed event bus, composition root, `python -m assistant` entry point with banner and clean Ctrl+C shutdown, smoke tests.
@@ -140,4 +151,5 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **Phase 7 automation (done)**: `automation/` STA executor + lazy OS facade + screen recorder; 8 plugins (apps, windows, input, clipboard, media, notify, screen, open_url) covering app/window/input/clipboard/volume/brightness/notification/screenshot+recording/URL. Granular `system.*` permissions, all safe-tier + audited. Mocked-OS tests; live-verified read-only ops through the real STA thread.
 - **Phase 8 high-risk automation (done)**: per-action `risk_for` in the registry (fail-closed); file_ops/processes/power/shell plugins gated through Phase-6 confirmation; delete/kill/restart/shutdown always confirm; shell allow-list + `allow_unlisted` opt-in + full-command logging; file destructive-path guard; power native cancellable countdown. Confirmation-gating tests; live-verified through the real registry (delete blocked without approval, `format C:` refused post-approval, shutdown blocked).
 - **Phase 9 vision (done)**: RapidOCR (ONNX) behind a swappable engine, tkinter region picker, PDF text (pypdf), "describe my screen" via image-extended LLM adapters; `vision`/`pdf` plugins. Live-verified: real OCR, screenshot→OCR, PDF extract, image+OCR reaching the provider layer.
-- **Next**: voice pipeline (wake word → STT → TTS). Vision follow-up: icon/button detection, chart/layout understanding, PDF-page OCR.
+- **Phase 10 voice (done)**: non-streaming push-to-talk `assistant listen` — faster-whisper STT, sounddevice mic/speaker, pynput hotkey, Cartesia TTS; reusable `Conversation` turn processor (Phases 2-4). Live-verified: real Whisper transcribed SAPI speech 5/5 words, real VoiceLoop ran end-to-end.
+- **Next**: voice follow-up — wake words + streaming STT/TTS. Vision follow-up: icon/button detection, chart/layout understanding, PDF-page OCR.

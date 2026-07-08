@@ -39,6 +39,17 @@ defaults:
     ocr_backend: rapidocr       # local OCR engine (ONNX Runtime; PP-OCR models)
     provider:                   # provider for 'describe my screen' (blank = llm.default)
     max_pdf_pages: 50
+  voice:
+    stt_model: small            # faster-whisper size: tiny|base|small|medium|large-v3
+    stt_device: auto            # cpu | cuda | auto
+    stt_compute_type: int8      # int8 (CPU) | float16 (GPU)
+    stt_language:               # blank = auto-detect
+    push_to_talk_key: space     # hold to record
+    tts_model: sonic-2
+    tts_voice_id: 694f9389-aac1-45b6-b726-9d9369183238
+    tts_api_key_env: CARTESIA_API_KEY
+    provider:                   # LLM provider for voice (blank = llm.default)
+    max_reply_tokens: 512
   automation:
     files:
       search_max_results: 100

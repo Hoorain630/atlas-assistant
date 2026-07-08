@@ -42,6 +42,13 @@ vision = [
     "opencv-python (>=4.9,<5.0)",
     "pypdf (>=4.0,<7.0)",
 ]
+# Voice loop: local Whisper STT, mic/speaker I/O, hotkey, Cartesia TTS.
+voice = [
+    "faster-whisper (>=1.1,<2.0)",
+    "sounddevice (>=0.5,<1.0)",
+    "pynput (>=1.7,<2.0)",
+    "cartesia (>=2.0,<4.0)",
+]
 
 [project.scripts]
 assistant = "assistant.__main__:main"
@@ -96,6 +103,12 @@ module = [
     "windows_toasts",
     "rapidocr",
     "rapidocr.*",
+    "faster_whisper",
+    "sounddevice",
+    "pynput",
+    "pynput.*",
+    "cartesia",
+    "cartesia.*",
 ]
 ignore_missing_imports = true
 

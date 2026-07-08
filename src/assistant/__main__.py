@@ -25,6 +25,7 @@ from assistant.core.container import Container
 from assistant.core.errors import ConfigurationError, EventBusError
 from assistant.core.events import AppStarted, AppStopping
 from assistant.ui.console import run_console_chat
+from assistant.voice.errors import VoiceError
 
 _BANNER = r"""
     ___   __  __
@@ -57,6 +58,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                     new_session=args.new,
                 )
             )
+        elif args.command == "listen":
+            asyncio.run(
+                _run_listen(
+                    profile=args.profile,
+                    debug=args.debug,
+                    provider=args.provider,
+                    new_session=args.new,
+                )
+            )
         elif args.command == "secrets":
             return _run_secrets(args)
         else:
@@ -64,6 +74,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ConfigurationError as exc:
         # Logging may not be configured yet when this is raised - use stderr.
         print(f"assistant: configuration error: {exc}", file=sys.stderr)
+        return 2
+    except VoiceError as exc:
+        print(f"assistant: voice error: {exc}", file=sys.stderr)
+        if exc.kind == "backend_missing":
+            print("  install voice support with: poetry install --extras voice", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
         # Ctrl+C before signal handlers are installed, or during chat input;
@@ -106,6 +121,20 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
         help="LLM provider name from llm.providers in config (default: llm.default)",
     )
     chat.add_argument(
+        "--new",
+        action="store_true",
+        help="start a fresh conversation instead of resuming the latest one",
+    )
+
+    listen = subcommands.add_parser(
+        "listen", parents=[common], help="push-to-talk voice loop (local Whisper + Cartesia TTS)"
+    )
+    listen.add_argument(
+        "--provider",
+        default=None,
+        help="LLM provider name (default: voice.provider or llm.default)",
+    )
+    listen.add_argument(
         "--new",
         action="store_true",
         help="start a fresh conversation instead of resuming the latest one",
@@ -177,6 +206,24 @@ async def _run_chat(
     finally:
         # Suppressed: a hard Ctrl+C cancels this task; the process is exiting
         # anyway, so an interrupted close must not mask the real cause.
+        with contextlib.suppress(asyncio.CancelledError):
+            await container.aclose()
+
+
+async def _run_listen(
+    *,
+    profile: str | None,
+    debug: bool | None,
+    provider: str | None,
+    new_session: bool,
+) -> None:
+    """Boot the container and run the push-to-talk voice loop."""
+    from assistant.voice.pipeline import run_voice_session
+
+    container = await Container.create(profile=profile, debug=debug, quiet_console=True)
+    try:
+        await run_voice_session(container, provider=provider, new_session=new_session)
+    finally:
         with contextlib.suppress(asyncio.CancelledError):
             await container.aclose()
 
