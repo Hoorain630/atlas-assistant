@@ -63,6 +63,7 @@ voice-streaming = [
 desktop = [
     "PySide6 (>=6.8,<7.0)",
     "qasync (>=0.27,<1.0)",  # bridges asyncio (agent/voice pipelines) with the Qt loop
+    "ruamel.yaml (>=0.18,<1.0)",  # comment-preserving config.yaml edits from Settings
 ]
 
 [project.scripts]

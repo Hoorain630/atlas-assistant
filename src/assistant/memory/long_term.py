@@ -240,6 +240,36 @@ class LongTermMemory:
         await self._ensure_open()
         return await asyncio.to_thread(lambda: int(self._collection.count()))
 
+    async def list_all(self, *, limit: int = 200) -> list[MemoryItem]:
+        """All stored memories (most recently accessed first), for browsing."""
+        await self._ensure_open()
+
+        def _collect() -> list[MemoryItem]:
+            result = self._collection.get(include=["documents", "metadatas"])
+            items = [
+                _to_item(str(item_id), str(document), dict(metadata))
+                for item_id, document, metadata in zip(
+                    result["ids"], result["documents"], result["metadatas"], strict=True
+                )
+            ]
+            items.sort(key=lambda item: item.last_accessed_at, reverse=True)
+            return items[:limit]
+
+        return await asyncio.to_thread(_collect)
+
+    async def delete(self, item_id: str) -> bool:
+        """Delete one memory by id; returns whether it existed."""
+        await self._ensure_open()
+
+        def _delete() -> bool:
+            existing = self._collection.get(ids=[item_id])
+            if not existing["ids"]:
+                return False
+            self._collection.delete(ids=[item_id])
+            return True
+
+        return await asyncio.to_thread(_delete)
+
     # -- sync helpers (run on worker threads) --------------------------------
 
     def _nearest_sync(self, vector: list[float]) -> _Candidate | None:

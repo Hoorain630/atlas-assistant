@@ -17,6 +17,7 @@ class ChatWindow(GlassWindow):
 
     submitted = Signal(str)
     collapseRequested = Signal()
+    settingsRequested = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -26,6 +27,10 @@ class ChatWindow(GlassWindow):
         title = QLabel("Atlas")
         title.setStyleSheet("font-size: 16px; font-weight: 600;")
         self._mic = MicIndicator()
+        admin = QPushButton("⚙")  # gear -> admin window
+        admin.setObjectName("iconbtn")
+        admin.setToolTip("Settings & admin")
+        admin.clicked.connect(self.settingsRequested.emit)
         collapse = QPushButton("–")  # en dash "minimize to bubble"
         collapse.setObjectName("iconbtn")
         collapse.setToolTip("Collapse to bubble")
@@ -33,6 +38,7 @@ class ChatWindow(GlassWindow):
         header.addWidget(title)
         header.addStretch(1)
         header.addWidget(self._mic)
+        header.addWidget(admin)
         header.addWidget(collapse)
         self.content_layout.addLayout(header)
 

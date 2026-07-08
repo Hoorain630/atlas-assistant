@@ -56,6 +56,13 @@ class SessionRepository:
         row = await self._db.fetch_one("SELECT * FROM sessions ORDER BY updated_at DESC LIMIT 1")
         return _to_session(row) if row is not None else None
 
+    async def list_recent(self, *, limit: int = 50) -> list[Session]:
+        """Most recently touched sessions first, for browsing."""
+        rows = await self._db.fetch_all(
+            "SELECT * FROM sessions ORDER BY updated_at DESC LIMIT ?", (limit,)
+        )
+        return [_to_session(row) for row in rows]
+
     async def rename(self, session_id: str, title: str) -> None:
         await self._db.execute(
             "UPDATE sessions SET title = ?, updated_at = ? WHERE id = ?",

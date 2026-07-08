@@ -14,9 +14,11 @@ from loguru import logger
 
 from assistant.agents.pipeline import build_pipeline
 from assistant.core.container import Container
+from assistant.desktop.admin_data import AdminData
 from assistant.desktop.bridge import UiBridge
 from assistant.desktop.view_controller import ViewController
 from assistant.ui import theme
+from assistant.ui.widgets.admin import AdminWindow
 from assistant.ui.widgets.bubble import AssistantBubble
 from assistant.ui.widgets.chat_window import ChatWindow
 
@@ -51,6 +53,7 @@ async def _amain(*, profile: str | None, debug: bool | None, provider: str | Non
     bubble = AssistantBubble()
     window = ChatWindow()
     controller = ViewController(bubble, window)
+    admin = AdminWindow(AdminData(container))
 
     bridge.userMessage.connect(window.add_user)
     bridge.responseReceived.connect(window.add_assistant)
@@ -58,6 +61,7 @@ async def _amain(*, profile: str | None, debug: bool | None, provider: str | Non
     bridge.voiceStateChanged.connect(window.set_voice_state)
     bridge.voiceStateChanged.connect(bubble.set_state)
     window.submitted.connect(bridge.send)
+    window.settingsRequested.connect(admin.open)
 
     quit_event = asyncio.Event()
     bubble.quitRequested.connect(quit_event.set)

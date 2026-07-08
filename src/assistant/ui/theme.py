@@ -85,4 +85,42 @@ QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
 QLabel#routebadge {{
     color: {_rgba(SUBTEXT)}; font-size: 12px;
 }}
+QTabWidget::pane {{ border: none; }}
+QTabBar::tab {{
+    background: transparent; color: {_rgba(SUBTEXT)};
+    padding: 8px 14px; margin-right: 2px; border-radius: 10px;
+}}
+QTabBar::tab:selected {{ background: rgba(255,255,255,22); color: {_rgba(TEXT)}; }}
+QTabBar::tab:hover:!selected {{ color: {_rgba(TEXT)}; }}
+QComboBox {{
+    background: rgba(255,255,255,18); border: 1px solid {_rgba(BORDER)};
+    border-radius: 10px; padding: 6px 10px;
+}}
+QComboBox:focus {{ border: 1px solid {_rgba(ACCENT)}; }}
+QComboBox QAbstractItemView {{
+    background: {_rgba(GLASS_BOTTOM)}; border: 1px solid {_rgba(BORDER)};
+    selection-background-color: {_rgba(ACCENT)};
+}}
+QTableWidget, QListWidget, QTextEdit {{
+    background: rgba(255,255,255,10); border: 1px solid {_rgba(BORDER)};
+    border-radius: 12px; padding: 4px;
+}}
+QTableWidget {{ gridline-color: rgba(255,255,255,16); }}
+QHeaderView::section {{
+    background: transparent; color: {_rgba(SUBTEXT)}; border: none;
+    padding: 6px; font-weight: 600;
+}}
+QTableWidget::item:selected, QListWidget::item:selected {{
+    background: {_rgba(USER_BUBBLE)};
+}}
+QTextEdit#logview {{
+    font-family: 'Cascadia Code', 'Consolas', monospace; font-size: 12px;
+}}
+QLabel#statvalue {{ font-size: 22px; font-weight: 700; color: {_rgba(TEXT)}; }}
+QLabel#statlabel {{ font-size: 12px; color: {_rgba(SUBTEXT)}; }}
+QLabel#h2 {{ font-size: 15px; font-weight: 600; }}
+QLabel#pill {{
+    background: rgba(255,255,255,16); border-radius: 9px; padding: 2px 8px;
+    color: {_rgba(SUBTEXT)}; font-size: 11px;
+}}
 """
