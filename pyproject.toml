@@ -59,6 +59,11 @@ voice-streaming = [
     "webrtcvad-wheels (>=2.0,<3.0)",  # VAD on the AEC-cleaned signal
     "aec-audio-processing (>=1.0,<2.0)",  # WebRTC APM / AEC3 (Windows wheel)
 ]
+# PySide6 desktop shell: floating bubble, chat window, voice visualizer.
+desktop = [
+    "PySide6 (>=6.8,<7.0)",
+    "qasync (>=0.27,<1.0)",  # bridges asyncio (agent/voice pipelines) with the Qt loop
+]
 
 [project.scripts]
 assistant = "assistant.__main__:main"
@@ -73,6 +78,7 @@ mypy = ">=1.10"
 ruff = ">=0.5"
 types-pyyaml = ">=6.0"
 httpx = ">=0.27"
+pytest-qt = ">=4.4"
 
 [build-system]
 requires = ["poetry-core>=2.0.0"]
@@ -123,6 +129,7 @@ module = [
     "webrtcvad",
     "openwakeword",
     "aec_audio_processing",
+    "qasync",
 ]
 ignore_missing_imports = true
 

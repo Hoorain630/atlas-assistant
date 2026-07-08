@@ -60,6 +60,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     simple=args.simple,
                 )
             )
+        elif args.command == "desktop":
+            _run_desktop(profile=args.profile, debug=args.debug, provider=args.provider)
         elif args.command == "listen":
             asyncio.run(
                 _run_listen(
@@ -133,6 +135,13 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
         "--simple",
         action="store_true",
         help="use the single-LLM streaming loop instead of the agent pipeline (debug)",
+    )
+
+    desktop = subcommands.add_parser(
+        "desktop", parents=[common], help="PySide6 desktop shell: floating bubble + chat window"
+    )
+    desktop.add_argument(
+        "--provider", default=None, help="LLM provider name (default: llm.default)"
     )
 
     listen = subcommands.add_parser(
@@ -262,6 +271,20 @@ async def _run_mic_test(*, profile: str | None, debug: bool | None, seconds: flo
     finally:
         with contextlib.suppress(asyncio.CancelledError):
             await container.aclose()
+
+
+def _run_desktop(*, profile: str | None, debug: bool | None, provider: str | None) -> None:
+    """Launch the PySide6 desktop shell (manages its own Qt+asyncio loop)."""
+    try:
+        from assistant.desktop.app import run_desktop
+    except ImportError as exc:
+        print(
+            f"assistant: desktop UI unavailable ({exc}).\n"
+            "  install it with: poetry install --extras desktop",
+            file=sys.stderr,
+        )
+        raise SystemExit(2) from exc
+    run_desktop(profile=profile, debug=debug, provider=provider)
 
 
 def _run_secrets(args: argparse.Namespace) -> int:

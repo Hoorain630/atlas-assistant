@@ -17,7 +17,9 @@ from typing import Protocol
 
 from loguru import logger
 
+from assistant.agents.events import VoiceStateChanged
 from assistant.brain.conversation import Conversation
+from assistant.core.bus import EventBus
 from assistant.core.container import Container
 from assistant.llm.errors import ProviderError
 from assistant.security.secrets import resolve_api_key
@@ -65,6 +67,7 @@ class StreamingVoiceLoop:
         barge_in_monitor: _BargeMonitor | None = None,
         emit: Callable[[str], None] = print,
         partial_sink: Callable[[str], None] = _default_partial_sink,
+        bus: EventBus | None = None,
     ) -> None:
         self._listener = listener
         self._responder = responder
@@ -72,23 +75,37 @@ class StreamingVoiceLoop:
         self._monitor = barge_in_monitor
         self._emit = emit
         self._partial_sink = partial_sink
+        self._bus = bus
+
+    async def _publish_state(self, state: str) -> None:
+        """Broadcast live voice I/O state (drives the desktop visualizer)."""
+        if self._bus is not None:
+            with contextlib.suppress(Exception):
+                await self._bus.publish(VoiceStateChanged(state=state))
 
     async def process_once(self) -> None:
         """One full hands-free turn: wake -> transcript -> reply -> speak."""
+        await self._publish_state("listening")
         transcript = await self._listener.listen(self._partial_sink)
         self._clear_partial_line()
         if not transcript:
+            await self._publish_state("idle")
             return
         self._emit(f"you: {transcript}")
+        await self._publish_state("processing")
         try:
             reply = await self._responder.send(transcript)
         except ProviderError as exc:
             self._emit(f"[error] the model call failed: {exc}")
+            await self._publish_state("idle")
             return
         self._emit(f"assistant: {reply}")
+        await self._publish_state("speaking")
         completed = await self._speak(reply)
         if not completed:
             self._emit("(interrupted)")
+            await self._publish_state("interrupted")
+        await self._publish_state("idle")
 
     async def _speak(self, text: str) -> bool:
         stop = threading.Event()
@@ -195,7 +212,11 @@ async def run_streaming_session(
     active_words = await asyncio.to_thread(listener.start)
 
     loop = StreamingVoiceLoop(
-        listener=listener, responder=conversation, speaker=speaker, barge_in_monitor=monitor
+        listener=listener,
+        responder=conversation,
+        speaker=speaker,
+        barge_in_monitor=monitor,
+        bus=container.bus,  # broadcast live voice state to the desktop visualizer
     )
     wake_hint = " / ".join(f'"{w}"' for w in active_words)
     await loop.run(
