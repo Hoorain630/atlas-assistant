@@ -24,6 +24,7 @@ from assistant import __version__
 from assistant.core.container import Container
 from assistant.core.errors import ConfigurationError, EventBusError
 from assistant.core.events import AppStarted, AppStopping
+from assistant.ui.agent_console import run_agent_chat
 from assistant.ui.console import run_console_chat
 from assistant.voice.errors import VoiceError
 
@@ -56,6 +57,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     debug=args.debug,
                     provider=args.provider,
                     new_session=args.new,
+                    simple=args.simple,
                 )
             )
         elif args.command == "listen":
@@ -126,6 +128,11 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
         "--new",
         action="store_true",
         help="start a fresh conversation instead of resuming the latest one",
+    )
+    chat.add_argument(
+        "--simple",
+        action="store_true",
+        help="use the single-LLM streaming loop instead of the agent pipeline (debug)",
     )
 
     listen = subcommands.add_parser(
@@ -207,11 +214,19 @@ async def _run_chat(
     debug: bool | None,
     provider: str | None,
     new_session: bool,
+    simple: bool = False,
 ) -> None:
-    """Boot the container and hand the terminal to the chat REPL."""
+    """Boot the container and hand the terminal to the chat REPL.
+
+    Default routes through the agent pipeline; ``--simple`` uses the Phase-10
+    single-LLM streaming loop for debugging.
+    """
     container = await Container.create(profile=profile, debug=debug, quiet_console=True)
     try:
-        await run_console_chat(container, provider=provider, new_session=new_session)
+        if simple:
+            await run_console_chat(container, provider=provider, new_session=new_session)
+        else:
+            await run_agent_chat(container, provider=provider, new_session=new_session)
     finally:
         # Suppressed: a hard Ctrl+C cancels this task; the process is exiting
         # anyway, so an interrupted close must not mask the real cause.
