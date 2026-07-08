@@ -154,6 +154,16 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **`AgentPipeline.run(utterance)->str`** is the drop-in replacement for the single-LLM turn. `assistant chat` uses it by default; **`assistant chat --simple`** keeps the Phase-10 single-LLM streaming loop (`run_console_chat`) for debugging. Agent REPL = `ui/agent_console.py`.
 - v1 limitation: turns are routed statelessly (no short-term conversational context fed to agents yet) — follow-up context is a next step.
 
+## Desktop shell (`desktop/` + `ui/`)
+
+- **PySide6 glass UI** launched by `assistant desktop` (needs the `desktop` extra: PySide6 + qasync). Qt and asyncio run together via **qasync** (`QEventLoop`), so bus handlers run on the Qt thread and safely re-emit as Qt signals.
+- **`desktop/app.py`** `run_desktop()` = the composition root: container → `build_pipeline` → `UiBridge` → bubble/window/controller. No confirmer wired in the GUI yet, so **confirm/dangerous tool calls fail closed** (GUI approval dialog is next phase).
+- **`desktop/bridge.py`** `UiBridge(QObject)`: subscribes to `IntentClassified`/`VoiceStateChanged` → Qt signals; `send(text)` drives `pipeline.run` and publishes processing/idle so the visualizer animates during a turn.
+- **`desktop/view_state.py`** (pure `ViewStateMachine`: bubble/expanding/expanded/collapsing) + **`view_controller.py`** (parallel geometry+opacity `QPropertyAnimation` — the window grows out of the bubble and shrinks back).
+- **`ui/theme.py`**: soft glassmorphism palette + QSS + layered soft shadow. **`ui/widgets/glass.py`** `GlassWindow`: frameless translucent rounded base + optional Windows acrylic blur (DWM via ctypes, graceful no-op). **`bubble.py`** (always-on-top orb, click/drag/right-click-quit), **chat.py`/`chat_window.py`** (transcript + composer + header), **visualizer.py`** + pure **levels.py`** (`bar_levels(state, phase)` → mic/visualizer driven by live I/O state).
+- The **StreamingVoiceLoop optionally publishes `VoiceStateChanged`** on the bus (`bus=container.bus`), so the real Phase-11 voice pipeline's state drives the same visualizer.
+- **Tests run offscreen** (`QT_QPA_PLATFORM=offscreen`, pytest-qt `qtbot`); pure logic (view-state, levels) tests need no display. Verified by rendering widgets to PNG.
+
 ## Phase status
 
 - **Phase 0 (done)**: Poetry project, package skeleton, config system with profiles, Loguru + crash handlers, typed event bus, composition root, `python -m assistant` entry point with banner and clean Ctrl+C shutdown, smoke tests.
@@ -169,4 +179,5 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **Phase 11 streaming voice (done)**: wake word + VAD + partial STT (RealtimeSTT) → streaming Cartesia SSE TTS with barge-in + prosody (speed/emotion); simple mode kept as auto-fallback. Live-verified: real SSE streaming, prosody (fast shorter), mid-stream interruption + abort, RealtimeSTT init, graceful no-key fallback.
 - **Phase 11b (done)**: default wake engine → **OpenWakeWord (keyless, "jarvis")**, Porcupine kept optional; **AEC** (WebRTC AEC3 via aec-audio-processing) fixes barge-in self-interruption — reference-tap from speaker + VAD on cleaned signal; graceful disable if no AEC backend. Live: keyless jarvis loads, **46.9 dB** synthetic echo suppression. Full-duplex speaker+mic still needs a manual live check.
 - **Phase 12 agent layer (done)**: bus-only multi-agent pipeline — Coordinator routes to Execution/Research(stub)/Vision/Memory/Reasoning specialists + thin Voice state agent; `assistant chat` uses it, `--simple` keeps the single-LLM loop. Live: real Groq LLM routed 6/6 intents; end-to-end turn answered. Research real impl = Phase 15.
-- **Next**: Phase 15 Research (web search); agent short-term context/memory continuity; vision follow-up (icon/chart detection); voice custom wake models + token→TTS streaming.
+- **Phase 13 desktop shell (done)**: PySide6 glass UI (`assistant desktop`) — floating bubble, chat window wired to the agent pipeline, state-driven voice visualizer/mic, smooth bubble↔window animation; qasync bridges Qt+asyncio. Offscreen-render verified. Deferred (next phase): settings, plugin manager, memory viewer, logs viewer, GUI confirm dialog.
+- **Next**: desktop phase 2 (settings/plugin-manager/memory/logs + GUI confirm dialog); Phase 15 Research (web search); agent short-term context/memory continuity; vision follow-up (icon/chart detection); voice custom wake models + token→TTS streaming.
