@@ -161,7 +161,34 @@ async def run_voice_session(
     provider: str | None = None,
     new_session: bool = False,
 ) -> None:
-    """Wire up and run the ``assistant listen`` push-to-talk loop."""
+    """Entry point for ``assistant listen``: streaming mode, simple fallback.
+
+    In streaming mode, any initialization failure (missing wake-word key,
+    backend, or device) degrades to the Phase-10 push-to-talk loop rather
+    than aborting - so voice always works if the base 'voice' extra is set.
+    """
+    if container.settings.voice.mode == "streaming":
+        from assistant.voice.streaming_pipeline import run_streaming_session
+
+        try:
+            await run_streaming_session(container, provider=provider, new_session=new_session)
+            return
+        except VoiceError as exc:
+            logger.warning("Streaming voice unavailable ({}); falling back to simple mode", exc)
+            print(
+                f"[voice] streaming mode unavailable: {exc}\n"
+                f"[voice] falling back to simple push-to-talk mode.\n"
+            )
+    await run_simple_session(container, provider=provider, new_session=new_session)
+
+
+async def run_simple_session(
+    container: Container,
+    *,
+    provider: str | None = None,
+    new_session: bool = False,
+) -> None:
+    """Wire up and run the Phase-10 push-to-talk loop."""
     settings = container.settings
     voice = settings.voice
 

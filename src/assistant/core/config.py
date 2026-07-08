@@ -224,14 +224,41 @@ class VoiceSettings(BaseModel):
     push_to_talk_key: str = "space"   # hold to record
     min_audio_seconds: float = Field(default=0.3, gt=0)  # ignore accidental taps
 
-    # Text-to-speech (Cartesia, non-streaming request/response).
+    # Text-to-speech (Cartesia).
     tts_model: str = "sonic-2"
     tts_voice_id: str = "694f9389-aac1-45b6-b726-9d9369183238"  # a public Cartesia voice
     tts_sample_rate: int = Field(default=44100, ge=8000)
     tts_api_key_env: str = "CARTESIA_API_KEY"
 
+    # Prosody (streaming TTS). speed works on sonic-2; emotion/volume need
+    # a sonic-3 / sonic-3.5 model (leave emotion blank on sonic-2).
+    tts_speed: Literal["slow", "normal", "fast"] = "normal"
+    tts_emotion: str | None = None    # e.g. "content", "excited", "calm" (sonic-3+)
+    tts_volume: float | None = None   # generation_config volume (sonic-3+)
+
     provider: str | None = None       # LLM provider for voice (None = llm.default)
     max_reply_tokens: int = Field(default=512, ge=1)
+
+    # --- Streaming mode (wake word -> VAD -> partial STT -> streaming TTS) ---
+    mode: Literal["streaming", "simple"] = "streaming"
+    """'streaming' = hands-free wake-word loop; 'simple' = Phase-10 push-to-talk.
+    Streaming falls back to simple automatically if it can't initialize."""
+
+    wake_words: tuple[str, ...] = ("jarvis", "computer", "atlas", "assistant")
+    """Activation words. Note: only some are built into each engine -
+    Porcupine has 'jarvis' and 'computer'; others need a custom keyword
+    file. Unsupported words are logged as inactive at startup."""
+
+    wake_word_engine: Literal["pvporcupine", "openwakeword"] = "pvporcupine"
+    picovoice_key_env: str = "PICOVOICE_ACCESS_KEY"  # free key for Porcupine
+    wake_word_sensitivity: float = Field(default=0.6, ge=0.0, le=1.0)
+
+    silence_after_speech: float = Field(default=0.7, gt=0)
+    """Seconds of silence (VAD) that end an utterance and stop recording."""
+
+    barge_in: bool = True
+    """Stop TTS playback immediately when the user starts talking."""
+    barge_in_aggressiveness: int = Field(default=2, ge=0, le=3)  # webrtcvad 0-3
 
 
 class PluginSettings(BaseModel):

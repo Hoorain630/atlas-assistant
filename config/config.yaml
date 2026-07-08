@@ -48,8 +48,20 @@ defaults:
     tts_model: sonic-2
     tts_voice_id: 694f9389-aac1-45b6-b726-9d9369183238
     tts_api_key_env: CARTESIA_API_KEY
+    tts_speed: normal           # slow | normal | fast (sonic-2+)
+    tts_emotion:                # e.g. content|excited|calm (needs sonic-3+; blank on sonic-2)
+    tts_volume:                 # generation_config volume (needs sonic-3+)
     provider:                   # LLM provider for voice (blank = llm.default)
     max_reply_tokens: 512
+    # Streaming mode: hands-free wake word -> VAD -> partial STT -> streaming TTS.
+    mode: streaming             # streaming | simple (auto-falls back to simple on init failure)
+    wake_words: [jarvis, computer, atlas, assistant]  # Porcupine built-ins: jarvis, computer
+    wake_word_engine: pvporcupine   # pvporcupine (low CPU, needs key) | openwakeword (no key)
+    picovoice_key_env: PICOVOICE_ACCESS_KEY  # free key from console.picovoice.ai
+    wake_word_sensitivity: 0.6
+    silence_after_speech: 0.7   # seconds of silence (VAD) that end an utterance
+    barge_in: true              # stop TTS the moment the user starts talking
+    barge_in_aggressiveness: 2  # webrtcvad 0-3
   automation:
     files:
       search_max_results: 100

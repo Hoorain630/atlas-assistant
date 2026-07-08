@@ -49,6 +49,14 @@ voice = [
     "pynput (>=1.7,<2.0)",
     "cartesia (>=2.0,<4.0)",
 ]
+# Streaming voice: wake word + VAD + realtime partial STT (RealtimeSTT),
+# plus webrtcvad for the barge-in interrupt monitor. Adds torch (via
+# RealtimeSTT's Silero VAD) - kept out of the base 'voice' extra so simple
+# mode stays lean.
+voice-streaming = [
+    "realtimestt (>=0.3,<2.0)",
+    "webrtcvad-wheels (>=2.0,<3.0)",
+]
 
 [project.scripts]
 assistant = "assistant.__main__:main"
@@ -109,6 +117,8 @@ module = [
     "pynput.*",
     "cartesia",
     "cartesia.*",
+    "RealtimeSTT",
+    "webrtcvad",
 ]
 ignore_missing_imports = true
 
