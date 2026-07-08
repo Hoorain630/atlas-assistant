@@ -119,6 +119,16 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **Power countdown**: restart/shutdown use Windows' native cancellable `shutdown /t N`; `power cancel` runs `shutdown /a`.
 - Confirmation gating has dedicated tests (`tests/plugins/test_confirmation_gating.py`) proving each high-risk action never executes without approval and each safe action does — through the real registry with mocked ops.
 
+## Vision (`vision/`)
+
+- Scoped to text extraction + a "describe my screen" flow. **Icon/button detection and chart/layout understanding are a deliberate later follow-up — not started.**
+- **OCR = RapidOCR** (ONNX Runtime), behind a swappable `OcrEngine` protocol (`vision/ocr.py`). Chosen over PaddleOCR/EasyOCR: runs PaddleOCR's PP-OCR models via ONNX Runtime with **no PaddlePaddle/PyTorch** (the exact Windows/3.13 install pain those hit), actively maintained (July 2026, PP-OCRv5/v6), and ONNX Runtime is already in the tree via ChromaDB. `_lines_from_result` tolerates both the 2.x `.txts` object and the old tuple API.
+- Region picker: `vision/region.py`, **tkinter (stdlib, no dep)** — full-screen overlay, drag to select, Esc cancels; runs via `asyncio.to_thread`. `normalize_region` is the pure, tested part.
+- Screenshot bytes come from `automation.system_ops.capture_screenshot_bytes` (keeps `mss` quarantined in `automation/`) on the STA executor.
+- "Describe my screen" (`vision/describe.py`): screenshot + OCR text → vision model via the Phase-2 provider layer. **The LLM adapters were extended for images**: `ChatMessage.images: tuple[ImageContent,...]` (user messages only); Anthropic base64 blocks, OpenAI `image_url` data URIs, Gemini `Part.from_bytes`. OCR text is always in the prompt so even a text-only provider gives an OCR-grounded answer; set `vision.provider` to a vision-capable provider if `llm.default` is text-only.
+- PDF: `vision/pdf.py` via pypdf — embedded text layer only; scanned/image-only PDFs report "no text layer" (PDF-page OCR is the later follow-up).
+- Plugins: `vision` (describe/ocr, perm `system.screen`) and `pdf` (perm `system.files`), both safe-tier. `PluginServices` now carries `llm` (the router) for plugins that call models. Backends are the `vision` extra (`poetry install --extras vision`); lazy-imported, missing → `AutomationError(backend_missing)`.
+
 ## Phase status
 
 - **Phase 0 (done)**: Poetry project, package skeleton, config system with profiles, Loguru + crash handlers, typed event bus, composition root, `python -m assistant` entry point with banner and clean Ctrl+C shutdown, smoke tests.
@@ -129,4 +139,5 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **Phase 6 safety layer (done)**: permission policy (allow/block globs, block-wins, per-profile), confirmation flow (fail-closed CLI y/n), encrypted secret storage (keyring + Fernet file fallback, `assistant secrets`), append-only JSON audit log. Enforced at the registry chokepoint; three required proofs green.
 - **Phase 7 automation (done)**: `automation/` STA executor + lazy OS facade + screen recorder; 8 plugins (apps, windows, input, clipboard, media, notify, screen, open_url) covering app/window/input/clipboard/volume/brightness/notification/screenshot+recording/URL. Granular `system.*` permissions, all safe-tier + audited. Mocked-OS tests; live-verified read-only ops through the real STA thread.
 - **Phase 8 high-risk automation (done)**: per-action `risk_for` in the registry (fail-closed); file_ops/processes/power/shell plugins gated through Phase-6 confirmation; delete/kill/restart/shutdown always confirm; shell allow-list + `allow_unlisted` opt-in + full-command logging; file destructive-path guard; power native cancellable countdown. Confirmation-gating tests; live-verified through the real registry (delete blocked without approval, `format C:` refused post-approval, shutdown blocked).
-- **Next**: voice pipeline (wake word → STT → TTS).
+- **Phase 9 vision (done)**: RapidOCR (ONNX) behind a swappable engine, tkinter region picker, PDF text (pypdf), "describe my screen" via image-extended LLM adapters; `vision`/`pdf` plugins. Live-verified: real OCR, screenshot→OCR, PDF extract, image+OCR reaching the provider layer.
+- **Next**: voice pipeline (wake word → STT → TTS). Vision follow-up: icon/button detection, chart/layout understanding, PDF-page OCR.

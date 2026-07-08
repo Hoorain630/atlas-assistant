@@ -152,7 +152,7 @@ class Container:
             confirm_timeout_seconds=settings.security.confirm_timeout_seconds,
         )
         if settings.plugins.enabled:
-            services = PluginServices(settings=settings, db=db, bus=bus)
+            services = PluginServices(settings=settings, db=db, bus=bus, llm=llm)
             for plugin in load_builtin_plugins(services):
                 if plugin.metadata.name in settings.plugins.disabled:
                     logger.info("Plugin '{}' disabled by configuration", plugin.metadata.name)

@@ -6,8 +6,9 @@ translate to and from these types. All types are immutable.
 
 from __future__ import annotations
 
+import base64
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 Role = Literal["system", "user", "assistant", "tool"]
@@ -44,6 +45,20 @@ class ToolCall:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ImageContent:
+    """A raw image attached to a user message (for vision-capable models)."""
+
+    data: bytes
+    media_type: str = "image/png"
+
+    def as_base64(self) -> str:
+        return base64.b64encode(self.data).decode("ascii")
+
+    def as_data_url(self) -> str:
+        return f"data:{self.media_type};base64,{self.as_base64()}"
+
+
+@dataclass(frozen=True, kw_only=True)
 class ChatMessage:
     """One turn of a conversation in provider-neutral form."""
 
@@ -51,14 +66,15 @@ class ChatMessage:
     content: str = ""
     tool_calls: tuple[ToolCall, ...] = ()
     tool_call_id: str | None = None  # required when role == "tool"
+    images: tuple[ImageContent, ...] = field(default=())  # only on user messages
 
     @classmethod
     def system(cls, content: str) -> ChatMessage:
         return cls(role="system", content=content)
 
     @classmethod
-    def user(cls, content: str) -> ChatMessage:
-        return cls(role="user", content=content)
+    def user(cls, content: str, *, images: tuple[ImageContent, ...] = ()) -> ChatMessage:
+        return cls(role="user", content=content, images=images)
 
     @classmethod
     def assistant(cls, content: str, *, tool_calls: tuple[ToolCall, ...] = ()) -> ChatMessage:

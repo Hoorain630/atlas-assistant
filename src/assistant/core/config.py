@@ -195,6 +195,22 @@ class AutomationSettings(BaseModel):
     files: FileAutomationSettings = Field(default_factory=FileAutomationSettings)
 
 
+class VisionSettings(BaseModel):
+    """The ``vision`` configuration section (OCR + screen understanding)."""
+
+    ocr_backend: Literal["rapidocr"] = "rapidocr"
+    """Local OCR engine. RapidOCR (ONNX Runtime) is the current best
+    lightweight option - PaddleOCR's models without PaddlePaddle/PyTorch."""
+
+    provider: str | None = None
+    """Provider for 'describe my screen'. None uses llm.default - point this
+    at a vision-capable provider (e.g. gemini, openai) if the default is a
+    text-only local model."""
+
+    max_pdf_pages: int = Field(default=50, ge=1)
+    """Cap on pages read by PDF text extraction."""
+
+
 class PluginSettings(BaseModel):
     """The ``plugins`` configuration section."""
 
@@ -251,6 +267,7 @@ class AppSettings(BaseSettings):
     plugins: PluginSettings = Field(default_factory=PluginSettings)
     security: SecuritySettings = Field(default_factory=SecuritySettings)
     automation: AutomationSettings = Field(default_factory=AutomationSettings)
+    vision: VisionSettings = Field(default_factory=VisionSettings)
 
     @classmethod
     def settings_customise_sources(

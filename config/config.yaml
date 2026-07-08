@@ -35,6 +35,10 @@ defaults:
     confirm_timeout_seconds: 60 # unanswered confirmations deny after this (fail-closed)
     audit_enabled: true         # append every attempted action to data/audit.jsonl
     secrets_backend: auto       # auto | keyring | file (auto prefers the OS keyring)
+  vision:
+    ocr_backend: rapidocr       # local OCR engine (ONNX Runtime; PP-OCR models)
+    provider:                   # provider for 'describe my screen' (blank = llm.default)
+    max_pdf_pages: 50
   automation:
     files:
       search_max_results: 100

@@ -251,6 +251,15 @@ class OpenAICompatAdapter:
         return request
 
     def _convert_message(self, message: ChatMessage) -> dict[str, Any]:
+        if message.role == "user" and message.images:
+            parts: list[dict[str, Any]] = []
+            if message.content:
+                parts.append({"type": "text", "text": message.content})
+            for image in message.images:
+                parts.append(
+                    {"type": "image_url", "image_url": {"url": image.as_data_url()}}
+                )
+            return {"role": "user", "content": parts}
         if message.role in ("system", "user"):
             return {"role": message.role, "content": message.content}
         if message.role == "assistant":

@@ -369,6 +369,30 @@ def capture_screenshot(path: str, region: tuple[int, int, int, int] | None = Non
     return path
 
 
+def capture_screenshot_bytes(region: tuple[int, int, int, int] | None = None) -> bytes:
+    """Capture the screen (or a region) and return PNG bytes, no temp file."""
+    mss = _imp("mss", "mss")
+    tools = _imp("mss.tools", "mss")
+    try:
+        with mss.mss() as sct:
+            if region is None:
+                monitor = sct.monitors[1]
+            else:
+                left, top, width, height = region
+                if width <= 0 or height <= 0:
+                    raise AutomationError(
+                        "region width/height must be positive", kind="invalid_input"
+                    )
+                monitor = {"left": left, "top": top, "width": width, "height": height}
+            shot = sct.grab(monitor)
+            png: bytes = tools.to_png(shot.rgb, shot.size)  # output=None -> returns bytes
+    except AutomationError:
+        raise
+    except Exception as exc:
+        raise AutomationError(f"could not capture the screen: {exc}") from exc
+    return png
+
+
 # -- web ----------------------------------------------------------------------
 
 

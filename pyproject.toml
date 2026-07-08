@@ -35,6 +35,13 @@ automation = [
     "opencv-python (>=4.9,<5.0)",
     "windows-toasts (>=1.1,<2.0)",
 ]
+# Screen understanding: OCR (RapidOCR on ONNX Runtime) and PDF text.
+vision = [
+    "rapidocr (>=2.0,<4.0)",
+    "onnxruntime (>=1.17,<2.0)",
+    "opencv-python (>=4.9,<5.0)",
+    "pypdf (>=4.0,<7.0)",
+]
 
 [project.scripts]
 assistant = "assistant.__main__:main"
@@ -87,6 +94,8 @@ module = [
     "comtypes.*",
     "screen_brightness_control",
     "windows_toasts",
+    "rapidocr",
+    "rapidocr.*",
 ]
 ignore_missing_imports = true
 

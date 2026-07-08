@@ -15,6 +15,7 @@ from typing import Any, Literal, Protocol, runtime_checkable
 from assistant.core.bus import EventBus
 from assistant.core.config import AppSettings
 from assistant.database.engine import Database
+from assistant.llm.router import ModelRouter
 
 Risk = Literal["safe", "confirm", "dangerous"]
 """How dangerous executing this plugin is.
@@ -80,6 +81,7 @@ class PluginServices:
     settings: AppSettings
     db: Database
     bus: EventBus
+    llm: ModelRouter
 
 
 PluginFactory = Callable[[PluginServices], Plugin]

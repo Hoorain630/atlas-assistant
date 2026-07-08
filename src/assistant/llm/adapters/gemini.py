@@ -85,7 +85,9 @@ class GeminiAdapter:
         contents, config = self._build_request(messages, tools, max_tokens)
         try:
             response = await self._client.aio.models.generate_content(
-                model=self.model, contents=contents, config=config
+                model=self.model,
+                contents=contents,  # type: ignore[arg-type]  # list invariance vs SDK union
+                config=config,
             )
         except (genai_errors.APIError, httpx.HTTPError) as exc:
             raise self._translate(exc) from exc
@@ -105,7 +107,9 @@ class GeminiAdapter:
         usage = Usage()
         try:
             stream = await self._client.aio.models.generate_content_stream(
-                model=self.model, contents=contents, config=config
+                model=self.model,
+                contents=contents,  # type: ignore[arg-type]  # list invariance vs SDK union
+                config=config,
             )
             async for chunk in stream:
                 if chunk.usage_metadata is not None:
@@ -191,9 +195,14 @@ class GeminiAdapter:
         self, message: ChatMessage, call_names: dict[str, str]
     ) -> genai_types.Content:
         if message.role == "user":
-            return genai_types.Content(
-                role="user", parts=[genai_types.Part(text=message.content)]
-            )
+            user_parts: list[genai_types.Part] = []
+            if message.content or not message.images:
+                user_parts.append(genai_types.Part(text=message.content))
+            for image in message.images:
+                user_parts.append(
+                    genai_types.Part.from_bytes(data=image.data, mime_type=image.media_type)
+                )
+            return genai_types.Content(role="user", parts=user_parts)
         if message.role == "assistant":
             parts: list[genai_types.Part] = []
             if message.content:

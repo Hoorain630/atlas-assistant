@@ -141,7 +141,23 @@ class AnthropicAdapter:
 
     def _convert_message(self, message: ChatMessage) -> dict[str, Any]:
         if message.role == "user":
-            return {"role": "user", "content": message.content}
+            if not message.images:
+                return {"role": "user", "content": message.content}
+            user_blocks: list[dict[str, Any]] = []
+            if message.content:
+                user_blocks.append({"type": "text", "text": message.content})
+            for image in message.images:
+                user_blocks.append(
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": image.media_type,
+                            "data": image.as_base64(),
+                        },
+                    }
+                )
+            return {"role": "user", "content": user_blocks}
         if message.role == "assistant":
             blocks: list[dict[str, Any]] = []
             if message.content:

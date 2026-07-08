@@ -11,6 +11,7 @@ import pytest
 from assistant.core.bus import EventBus
 from assistant.core.config import AppSettings
 from assistant.database.engine import Database
+from assistant.llm.router import ModelRouter
 from assistant.plugins.api import PluginServices
 
 T = TypeVar("T")
@@ -50,4 +51,10 @@ async def bus() -> AsyncIterator[EventBus]:
 
 @pytest.fixture
 def services(db: Database, bus: EventBus) -> PluginServices:
-    return PluginServices(settings=AppSettings(), db=db, bus=bus)
+    settings = AppSettings()
+    return PluginServices(
+        settings=settings,
+        db=db,
+        bus=bus,
+        llm=ModelRouter(settings=settings.llm, bus=bus),
+    )
