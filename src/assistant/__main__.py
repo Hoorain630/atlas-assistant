@@ -67,6 +67,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     new_session=args.new,
                 )
             )
+        elif args.command == "mic-test":
+            asyncio.run(_run_mic_test(profile=args.profile, debug=args.debug, seconds=args.seconds))
         elif args.command == "secrets":
             return _run_secrets(args)
         else:
@@ -138,6 +140,13 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
         "--new",
         action="store_true",
         help="start a fresh conversation instead of resuming the latest one",
+    )
+
+    mic_test = subcommands.add_parser(
+        "mic-test", parents=[common], help="check the microphone, STT, and speaker end to end"
+    )
+    mic_test.add_argument(
+        "--seconds", type=float, default=5.0, help="recording length in seconds (default: 5)"
     )
 
     secrets = subcommands.add_parser(
@@ -223,6 +232,18 @@ async def _run_listen(
     container = await Container.create(profile=profile, debug=debug, quiet_console=True)
     try:
         await run_voice_session(container, provider=provider, new_session=new_session)
+    finally:
+        with contextlib.suppress(asyncio.CancelledError):
+            await container.aclose()
+
+
+async def _run_mic_test(*, profile: str | None, debug: bool | None, seconds: float) -> None:
+    """Boot the container and run the one-shot microphone/STT/speaker check."""
+    from assistant.voice.mic_test import run_mic_test
+
+    container = await Container.create(profile=profile, debug=debug, quiet_console=True)
+    try:
+        await run_mic_test(container, seconds=seconds)
     finally:
         with contextlib.suppress(asyncio.CancelledError):
             await container.aclose()

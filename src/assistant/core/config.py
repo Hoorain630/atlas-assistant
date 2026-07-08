@@ -216,7 +216,7 @@ class VoiceSettings(BaseModel):
 
     # Speech-to-text (local Whisper via faster-whisper / CTranslate2).
     stt_model: str = "small"          # tiny | base | small | medium | large-v3 | distil-*
-    stt_device: str = "auto"          # cpu | cuda | auto
+    stt_device: str = "cpu"           # cpu | cuda (cuda needs the CUDA/cuBLAS runtime)
     stt_compute_type: str = "int8"    # int8 (CPU) | float16 (GPU)
     stt_language: str | None = None   # None = auto-detect
     sample_rate: int = Field(default=16000, ge=8000)  # Whisper expects 16 kHz

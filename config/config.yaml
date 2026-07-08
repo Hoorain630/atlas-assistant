@@ -41,7 +41,7 @@ defaults:
     max_pdf_pages: 50
   voice:
     stt_model: small            # faster-whisper size: tiny|base|small|medium|large-v3
-    stt_device: auto            # cpu | cuda | auto
+    stt_device: cpu             # cpu | cuda (cuda needs the CUDA/cuBLAS runtime installed)
     stt_compute_type: int8      # int8 (CPU) | float16 (GPU)
     stt_language:               # blank = auto-detect
     push_to_talk_key: space     # hold to record
