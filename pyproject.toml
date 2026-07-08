@@ -55,7 +55,9 @@ voice = [
 # mode stays lean.
 voice-streaming = [
     "realtimestt (>=0.3,<2.0)",
-    "webrtcvad-wheels (>=2.0,<3.0)",
+    "openwakeword (>=0.6,<1.0)",      # keyless wake word (default engine)
+    "webrtcvad-wheels (>=2.0,<3.0)",  # VAD on the AEC-cleaned signal
+    "aec-audio-processing (>=1.0,<2.0)",  # WebRTC APM / AEC3 (Windows wheel)
 ]
 
 [project.scripts]
@@ -119,6 +121,8 @@ module = [
     "cartesia.*",
     "RealtimeSTT",
     "webrtcvad",
+    "openwakeword",
+    "aec_audio_processing",
 ]
 ignore_missing_imports = true
 

@@ -26,10 +26,24 @@ from assistant.voice.errors import VoiceError
 _WRITE_BLOCK = 1024
 
 
+class ReferenceSink(Protocol):
+    """Receives the exact audio being sent to the output device (for AEC)."""
+
+    sample_rate: int
+
+    def push(self, samples: Any) -> None: ...
+
+
 class StreamingSpeaker(Protocol):
     """Speaks text, interruptible via a stop event; True if it finished."""
 
-    async def speak(self, text: str, *, stop: threading.Event | None = None) -> bool: ...
+    async def speak(
+        self,
+        text: str,
+        *,
+        stop: threading.Event | None = None,
+        reference: ReferenceSink | None = None,
+    ) -> bool: ...
 
 
 def build_prosody(voice: VoiceSettings) -> dict[str, Any]:
@@ -65,12 +79,25 @@ class CartesiaStreamingSpeaker:
         self._voice = voice
         self._client: Any = None
 
-    async def speak(self, text: str, *, stop: threading.Event | None = None) -> bool:
+    async def speak(
+        self,
+        text: str,
+        *,
+        stop: threading.Event | None = None,
+        reference: ReferenceSink | None = None,
+    ) -> bool:
         if not text.strip():
             return True
-        return await asyncio.to_thread(self._stream_and_play, text, stop or threading.Event())
+        # When AEC barge-in is active, play at the reference (mic) rate so the
+        # far-end reference lines up with the mic frames without resampling.
+        rate = reference.sample_rate if reference is not None else self._voice.tts_sample_rate
+        return await asyncio.to_thread(
+            self._stream_and_play, text, stop or threading.Event(), rate, reference
+        )
 
-    def _stream_and_play(self, text: str, stop: threading.Event) -> bool:
+    def _stream_and_play(
+        self, text: str, stop: threading.Event, output_rate: int, reference: ReferenceSink | None
+    ) -> bool:
         import numpy as np
 
         client = self._get_client()
@@ -84,7 +111,7 @@ class CartesiaStreamingSpeaker:
                 output_format={
                     "container": "raw",
                     "encoding": "pcm_f32le",
-                    "sample_rate": self._voice.tts_sample_rate,
+                    "sample_rate": output_rate,
                 },
                 **prosody,
             )
@@ -97,7 +124,7 @@ class CartesiaStreamingSpeaker:
             # barge-in stops sound within tens of ms rather than draining a
             # large queue.
             with sd.OutputStream(
-                samplerate=self._voice.tts_sample_rate,
+                samplerate=output_rate,
                 channels=1,
                 dtype="float32",
                 latency="low",
@@ -113,7 +140,11 @@ class CartesiaStreamingSpeaker:
                             out.abort()  # discard buffered audio -> immediate stop
                             completed = False
                             break
-                        out.write(samples[start : start + _WRITE_BLOCK].reshape(-1, 1))
+                        block = samples[start : start + _WRITE_BLOCK]
+                        if reference is not None:
+                            # Feed the AEC exactly what goes to the speaker.
+                            reference.push(block)
+                        out.write(block.reshape(-1, 1))
                     if not completed:
                         break
         except VoiceError:

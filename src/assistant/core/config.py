@@ -245,20 +245,27 @@ class VoiceSettings(BaseModel):
     Streaming falls back to simple automatically if it can't initialize."""
 
     wake_words: tuple[str, ...] = ("jarvis", "computer", "atlas", "assistant")
-    """Activation words. Note: only some are built into each engine -
-    Porcupine has 'jarvis' and 'computer'; others need a custom keyword
-    file. Unsupported words are logged as inactive at startup."""
+    """Activation words. Only some are built into each engine - OpenWakeWord
+    ships 'jarvis' (hey_jarvis); Porcupine has 'jarvis' and 'computer'.
+    Others need a custom model and are logged inactive at startup."""
 
-    wake_word_engine: Literal["pvporcupine", "openwakeword"] = "pvporcupine"
-    picovoice_key_env: str = "PICOVOICE_ACCESS_KEY"  # free key for Porcupine
+    wake_word_engine: Literal["openwakeword", "pvporcupine"] = "openwakeword"
+    """Default 'openwakeword' needs no API key. 'pvporcupine' is optional
+    (lower idle CPU) but needs a free PICOVOICE_ACCESS_KEY."""
+
+    picovoice_key_env: str = "PICOVOICE_ACCESS_KEY"  # only for pvporcupine
     wake_word_sensitivity: float = Field(default=0.6, ge=0.0, le=1.0)
 
     silence_after_speech: float = Field(default=0.7, gt=0)
     """Seconds of silence (VAD) that end an utterance and stop recording."""
 
     barge_in: bool = True
-    """Stop TTS playback immediately when the user starts talking."""
+    """Stop TTS playback immediately when the user starts talking. Requires
+    an AEC backend; if none is available, barge-in disables itself (behaves
+    like barge_in: false) rather than self-interrupting on speaker echo."""
     barge_in_aggressiveness: int = Field(default=2, ge=0, le=3)  # webrtcvad 0-3
+    aec_stream_delay_ms: int = Field(default=60, ge=0)
+    """Estimated speaker->mic round-trip delay fed to the echo canceller."""
 
 
 class PluginSettings(BaseModel):

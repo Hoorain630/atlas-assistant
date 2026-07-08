@@ -33,6 +33,16 @@ _PORCUPINE_BUILTIN = frozenset(
     }
 )
 
+# OpenWakeWord's default bundled models (loaded when no model paths are given).
+_OWW_DEFAULT_MODELS = frozenset({"alexa", "hey_mycroft", "hey_jarvis", "hey_rhasspy"})
+# Friendly wake word -> OpenWakeWord model name.
+_OWW_ALIASES = {
+    "jarvis": "hey_jarvis",
+    "mycroft": "hey_mycroft",
+    "rhasspy": "hey_rhasspy",
+    "alexa": "alexa",
+}
+
 
 class SpeechListener(Protocol):
     """Blocks until one wake-word-gated utterance; streams partials meanwhile."""
@@ -42,11 +52,21 @@ class SpeechListener(Protocol):
 
 
 def active_wake_words(engine: str, wake_words: tuple[str, ...]) -> tuple[list[str], list[str]]:
-    """Split configured wake words into (active, inactive) for *engine*. Pure."""
-    if engine != "pvporcupine":
-        return (list(wake_words), [])  # openWakeWord validates its own model names
-    active = [w for w in wake_words if w.lower() in _PORCUPINE_BUILTIN]
-    inactive = [w for w in wake_words if w.lower() not in _PORCUPINE_BUILTIN]
+    """Split configured wake words into (active, inactive) for *engine*. Pure.
+
+    Returns the friendly words that the engine can actually detect, plus the
+    ones it can't (which need a custom model). OpenWakeWord ships 'jarvis';
+    Porcupine has 'jarvis' and 'computer'.
+    """
+    supported = _PORCUPINE_BUILTIN if engine == "pvporcupine" else _OWW_DEFAULT_MODELS
+    active: list[str] = []
+    inactive: list[str] = []
+    for word in wake_words:
+        model = _OWW_ALIASES.get(word.lower(), word.lower())
+        if word.lower() in supported or model in supported:
+            active.append(word)
+        else:
+            inactive.append(word)
     return (active, inactive)
 
 
@@ -73,6 +93,7 @@ class RealtimeSttListener:
                 f"none of the configured wake words work with '{self._voice.wake_word_engine}'",
                 kind="backend_error",
             )
+        engine_kwargs: dict[str, Any] = {"wakeword_backend": self._voice.wake_word_engine}
         if self._voice.wake_word_engine == "pvporcupine":
             if not self._picovoice_key:
                 raise VoiceError(
@@ -81,6 +102,10 @@ class RealtimeSttListener:
                     kind="auth",
                 )
             os.environ.setdefault("PICOVOICE_ACCESS_KEY", self._picovoice_key)
+            engine_kwargs["wake_words"] = ",".join(active)
+        else:  # openwakeword - no key; None loads the bundled models (incl. hey_jarvis)
+            engine_kwargs["openwakeword_model_paths"] = None
+            engine_kwargs["openwakeword_inference_framework"] = "onnx"
 
         recorder_cls = _recorder_class()
         try:
@@ -89,8 +114,6 @@ class RealtimeSttListener:
                 language=self._voice.stt_language or "",
                 compute_type=self._voice.stt_compute_type,
                 device=self._voice.stt_device,
-                wakeword_backend=self._voice.wake_word_engine,
-                wake_words=",".join(active),
                 wake_words_sensitivity=self._voice.wake_word_sensitivity,
                 on_wakeword_detected=self._on_wake,
                 enable_realtime_transcription=True,
@@ -100,6 +123,7 @@ class RealtimeSttListener:
                 spinner=False,
                 use_microphone=True,
                 level=logging.WARNING,
+                **engine_kwargs,
             )
         except VoiceError:
             raise

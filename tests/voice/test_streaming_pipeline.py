@@ -44,22 +44,29 @@ class FakeSpeaker:
     def __init__(self, *, completed: bool = True) -> None:
         self._completed = completed
         self.spoken: list[str] = []
+        self.got_reference = False
 
-    async def speak(self, text: str, *, stop: threading.Event | None = None) -> bool:
+    async def speak(
+        self, text: str, *, stop: threading.Event | None = None, reference: Any = None
+    ) -> bool:
         self.spoken.append(text)
+        self.got_reference = reference is not None
         return self._completed
 
 
 class FakeMonitor:
     def __init__(self, *, start_error: VoiceError | None = None) -> None:
         self.start_error = start_error
+        self.sample_rate = 16000
         self.started = False
         self.stopped = False
+        self.reference: Any = None
 
-    def start(self, trigger: threading.Event) -> None:
+    def start(self, trigger: threading.Event, reference: Any) -> None:
         if self.start_error is not None:
             raise self.start_error
         self.started = True
+        self.reference = reference
 
     def stop(self) -> None:
         self.stopped = True
@@ -93,6 +100,8 @@ async def test_full_turn_listens_answers_and_speaks() -> None:
     assert parts["responder"].sent == ["what's the weather"]
     assert parts["speaker"].spoken == ["sure thing"]
     assert parts["monitor"].started and parts["monitor"].stopped  # barge-in armed then released
+    assert parts["monitor"].reference is not None  # AEC reference tap wired in
+    assert parts["speaker"].got_reference is True  # ...and handed to the speaker
     assert any("you: what's the weather" in e for e in events)
     assert any("assistant: sure thing" in e for e in events)
 

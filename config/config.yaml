@@ -55,13 +55,14 @@ defaults:
     max_reply_tokens: 512
     # Streaming mode: hands-free wake word -> VAD -> partial STT -> streaming TTS.
     mode: streaming             # streaming | simple (auto-falls back to simple on init failure)
-    wake_words: [jarvis, computer, atlas, assistant]  # Porcupine built-ins: jarvis, computer
-    wake_word_engine: pvporcupine   # pvporcupine (low CPU, needs key) | openwakeword (no key)
-    picovoice_key_env: PICOVOICE_ACCESS_KEY  # free key from console.picovoice.ai
+    wake_words: [jarvis, computer, atlas, assistant]  # OpenWakeWord ships: jarvis
+    wake_word_engine: openwakeword  # openwakeword (no key) | pvporcupine (low CPU, needs key)
+    picovoice_key_env: PICOVOICE_ACCESS_KEY  # only for pvporcupine (console.picovoice.ai)
     wake_word_sensitivity: 0.6
     silence_after_speech: 0.7   # seconds of silence (VAD) that end an utterance
-    barge_in: true              # stop TTS the moment the user starts talking
+    barge_in: true              # stop TTS when the user talks (uses AEC; off if no AEC backend)
     barge_in_aggressiveness: 2  # webrtcvad 0-3
+    aec_stream_delay_ms: 60     # estimated speaker->mic delay fed to the echo canceller
   automation:
     files:
       search_max_results: 100

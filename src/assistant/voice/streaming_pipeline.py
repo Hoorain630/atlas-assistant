@@ -21,6 +21,7 @@ from assistant.brain.conversation import Conversation
 from assistant.core.container import Container
 from assistant.llm.errors import ProviderError
 from assistant.security.secrets import resolve_api_key
+from assistant.voice.aec import EchoCanceller, ReferenceTap
 from assistant.voice.barge_in import BargeInMonitor
 from assistant.voice.errors import VoiceError
 from assistant.voice.streaming_stt import RealtimeSttListener, SpeechListener
@@ -39,7 +40,9 @@ class _Responder(Protocol):
 
 
 class _BargeMonitor(Protocol):
-    def start(self, trigger: threading.Event) -> None: ...
+    sample_rate: int
+
+    def start(self, trigger: threading.Event, reference: ReferenceTap) -> None: ...
     def stop(self) -> None: ...
 
 
@@ -90,14 +93,17 @@ class StreamingVoiceLoop:
     async def _speak(self, text: str) -> bool:
         stop = threading.Event()
         monitor = self._monitor
+        reference: ReferenceTap | None = None
         if monitor is not None:
+            reference = ReferenceTap(sample_rate=monitor.sample_rate)
             try:
-                monitor.start(stop)
+                monitor.start(stop, reference)
             except VoiceError as exc:
-                logger.warning("barge-in monitor unavailable: {}", exc)
+                logger.warning("barge-in monitor unavailable this turn: {}", exc)
                 monitor = None
+                reference = None
         try:
-            return await self._speaker.speak(text, stop=stop)
+            return await self._speaker.speak(text, stop=stop, reference=reference)
         finally:
             if monitor is not None:
                 monitor.stop()
@@ -165,13 +171,25 @@ async def run_streaming_session(
 
     listener = RealtimeSttListener(voice=voice, picovoice_key=picovoice_key)
     speaker = CartesiaStreamingSpeaker(api_key=cartesia_key, voice=voice)
-    monitor = (
-        BargeInMonitor(
-            sample_rate=voice.sample_rate, aggressiveness=voice.barge_in_aggressiveness
-        )
-        if voice.barge_in
-        else None
-    )
+
+    # Barge-in needs AEC to avoid self-interrupting on speaker echo. If no AEC
+    # backend is available, disable barge-in (same as barge_in: false) rather
+    # than crash streaming mode.
+    monitor: BargeInMonitor | None = None
+    if voice.barge_in:
+        try:
+            echo_canceller = EchoCanceller(
+                sample_rate=voice.sample_rate, stream_delay_ms=voice.aec_stream_delay_ms
+            )
+            monitor = BargeInMonitor(
+                echo_canceller, aggressiveness=voice.barge_in_aggressiveness
+            )
+        except VoiceError as exc:
+            logger.warning("AEC unavailable; barge-in disabled (like barge_in: false): {}", exc)
+            print(
+                "[voice] echo cancellation unavailable - barge-in disabled for this "
+                "session (same as barge_in: false); streaming continues.\n"
+            )
 
     print(f"{settings.app_name} voice (streaming) | loading models...")
     active_words = await asyncio.to_thread(listener.start)
