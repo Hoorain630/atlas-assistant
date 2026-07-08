@@ -73,7 +73,7 @@ def test_synthesize_decodes_raw_pcm_bytes() -> None:
     # Requested raw float32 PCM at the configured rate.
     fmt = speaker._client.tts.kwargs["output_format"]  # type: ignore[attr-defined]
     assert fmt == {"container": "raw", "encoding": "pcm_f32le", "sample_rate": 44100}
-    assert speaker._client.tts.kwargs["voice_id"] == "v"  # type: ignore[attr-defined]
+    assert speaker._client.tts.kwargs["voice"] == {"mode": "id", "id": "v"}  # type: ignore[attr-defined]
 
 
 def test_synthesize_joins_chunked_iterator() -> None:

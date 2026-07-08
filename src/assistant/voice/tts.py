@@ -45,7 +45,7 @@ class CartesiaSpeaker:
             data = client.tts.bytes(
                 model_id=self._model,
                 transcript=text,
-                voice_id=self._voice_id,
+                voice={"mode": "id", "id": self._voice_id},
                 output_format={
                     "container": "raw",
                     "encoding": "pcm_f32le",
