@@ -1,10 +1,11 @@
 # Secrets
 .env
 
-# Runtime artifacts
-data/
-logs/
-models/
+# Runtime artifacts (repo-root only - anchored so they don't shadow source
+# packages like src/assistant/models/).
+/data/
+/logs/
+/models/
 
 # Python
 __pycache__/
