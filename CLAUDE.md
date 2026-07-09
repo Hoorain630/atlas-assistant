@@ -57,7 +57,8 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - Frozen dataclasses for events; pydantic models for config/validation boundaries.
 - Conventional Commits (`feat:`, `fix:`, `chore:` …); feature branches; never commit `.env` or secrets.
 - **No TODO stubs**: out-of-scope work is left out entirely, not stubbed.
-- Tests live in `tests/` (pytest, `asyncio_mode=auto`); new subsystems ship with tests for their contract (bus semantics, config precedence, etc.).
+- Tests live in `tests/` (pytest, `asyncio_mode=auto`); new subsystems ship with tests for their contract (bus semantics, config precedence, etc.). Run coverage with `poetry run pytest --cov=assistant --cov-report=term-missing`.
+- **Test-module names must be globally unique** (no `__init__.py` in test dirs → pytest imports by basename): a duplicate `test_foo.py` in two dirs collides. **Shared test helpers do NOT go in `conftest.py`** unless they're fixtures — pytest caches every `conftest.py` under the one module name `conftest`, so `from conftest import X` resolves unpredictably across dirs. Put helper classes/functions in a uniquely named module (e.g. `pipeline_fakes.py`, `spotify_http_fakes.py`) and import that. New plugins need no bespoke test — the parametrized harness (`tests/plugins/harness.py` + `test_plugin_contract.py`) covers the baseline; add specifics only for plugin-specific logic.
 
 ## LLM layer rules (`llm/`)
 
@@ -214,4 +215,5 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **Phase 16 productivity plugins (done)**: calendar (local-first + Google hook noted), todo, reminders, alarms, pomodoro, clipboard history, and thin LLM tools (translate/writing/summarize/email/meeting-notes); all DB-persisted where relevant. Live-verified.
 - **Phase 17 Spotify integration (done)**: playback plugin (play/pause/next/search-and-play) over the official Web API; OAuth via `assistant spotify-login` with the refresh token in secret storage; loader extended to discover `plugins/<service>/` packages. Requires Premium + active device.
 - **Phase 18 Google Calendar integration (done)**: agenda/create/sync (sync imports into the local `CalendarRepository`); OAuth via `assistant gcal-login`, refresh token in secret storage. Fulfils the Phase-16 calendar hook.
+- **Phase 19 QA/testing pass (done)**: `pytest-cov` (coverage **76%**, `--cov-fail-under=70`); real gaps filled (web http/search/youtube/download backends, agents/memory, summarizer, loader branches, login guards). **End-to-end integration tests** (`tests/integration/`, all I/O mocked): text→routing→plugin→response and voice→transcription→response→TTS. **Shared plugin harness** (`tests/plugins/harness.py`) + a parametrized contract test over every discovered plugin (new plugins tested for free). **GitHub Actions** (`.github/workflows/ci.yml`): ruff + mypy + pytest --cov on push/PR (windows-latest, py3.13, `desktop` extra). 555 tests.
 - **Next**: GUI confirmation dialog (last desktop piece); agent short-term context/memory continuity; vision follow-up (icon/chart detection); voice custom wake models + token→TTS streaming.
