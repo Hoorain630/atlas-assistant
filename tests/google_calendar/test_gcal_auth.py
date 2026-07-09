@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from conftest import FakeResponse, install_httpx
+from gcal_http_fakes import FakeResponse, install_httpx
 
 import assistant.plugins.google_calendar.auth as auth
 from assistant.plugins.google_calendar.auth import GoogleCredentials

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from conftest import FakeResponse, install_httpx
+from spotify_http_fakes import FakeResponse, install_httpx
 
 import assistant.plugins.spotify.auth as auth
 from assistant.plugins.spotify.auth import SpotifyCredentials

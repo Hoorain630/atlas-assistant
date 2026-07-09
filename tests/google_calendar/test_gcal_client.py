@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
-from conftest import FakeResponse, install_httpx
+from gcal_http_fakes import FakeResponse, install_httpx
 
 import assistant.plugins.google_calendar.client as client_mod
 from assistant.plugins.google_calendar.auth import GoogleCredentials, TokenResponse

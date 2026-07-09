@@ -96,6 +96,7 @@ packages = [{ include = "assistant", from = "src" }]
 [tool.poetry.group.dev.dependencies]
 pytest = ">=8.2"
 pytest-asyncio = ">=0.24"
+pytest-cov = ">=5.0"
 mypy = ">=1.10"
 ruff = ">=0.5"
 types-pyyaml = ">=6.0"

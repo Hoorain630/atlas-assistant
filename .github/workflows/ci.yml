@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # Windows: Atlas is a Windows-first assistant, and the automation layer
+    # targets pywin32. Optional OS/voice/vision backends are lazy-imported and
+    # mocked in tests, so only the 'desktop' extra (PySide6) is needed for the
+    # Qt widget tests to run instead of skip.
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Poetry
+        run: pipx install poetry
+
+      - name: Cache Poetry virtualenv
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/pypoetry/Cache
+          key: poetry-${{ runner.os }}-${{ hashFiles('poetry.lock') }}
+
+      - name: Install dependencies
+        run: poetry install --with dev --extras desktop --no-interaction
+
+      - name: Ruff (lint)
+        run: poetry run ruff check .
+
+      - name: Mypy (strict types)
+        run: poetry run mypy
+
+      - name: Pytest with coverage
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: >
+          poetry run pytest
+          --cov=assistant --cov-report=term-missing --cov-report=xml
+          --cov-fail-under=70
+
+      - name: Upload coverage artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          if-no-files-found: ignore
