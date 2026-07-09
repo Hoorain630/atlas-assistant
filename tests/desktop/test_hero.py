@@ -169,9 +169,14 @@ def test_greeting_does_not_overlap_the_side_cards(qtbot) -> None:
     window = AtlasWindow(None, None)
     window.resize(940, 640)
     qtbot.addWidget(window)
-    window.show()
+    window.show()          # realize geometry (the stacked page needs a real size)
     window.navigate("home")
-    home = window.home
-    greeting_right = home._greeting.x() + home._greeting.width()
-    assert greeting_right <= home.focus_card.x()  # clear of the floating card
-    assert home.orb.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground) is True
+    try:
+        home = window.home
+        greeting_right = home._greeting.x() + home._greeting.width()
+        assert greeting_right <= home.focus_card.x()  # clear of the floating card
+        assert home.orb.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground) is True
+    finally:
+        # Hide before the test returns so pytest-qt's post-test event pump never
+        # repaints the orb on the offscreen backend (a headless-only native crash).
+        window.hide()

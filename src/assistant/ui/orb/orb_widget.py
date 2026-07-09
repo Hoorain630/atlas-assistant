@@ -120,6 +120,8 @@ class OrbWidget(QWidget):
     # -- painting ------------------------------------------------------------
 
     def paintEvent(self, event: object) -> None:  # noqa: N802 - Qt override
+        if self.width() <= 0 or self.height() <= 0:
+            return  # nothing to paint (avoids invalid-surface draws)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         from_state, to_state, t = self._controller.blend()
