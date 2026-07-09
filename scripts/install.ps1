@@ -48,8 +48,11 @@ function Die($m)  { Write-Host "    [error] $m" -ForegroundColor Red; exit 1 }
 
 # --- 1. locate Python 3.13 -------------------------------------------------
 Step "Locating Python 3.13"
+# Try a range of ways Python 3.13 can be exposed (py launcher tag, versioned
+# name, plain python) and verify the actual version of each - the PATH
+# 'python' is often a different minor.
 $pyLauncher = $null
-foreach ($cand in @(@("py", "-3.13"), @("python"), @("python3"))) {
+foreach ($cand in @(@("py", "-3.13"), @("python3.13"), @("python"), @("python3"))) {
     $exe = $cand[0]
     if (-not (Get-Command $exe -ErrorAction SilentlyContinue)) { continue }
     $pre = @($cand | Select-Object -Skip 1)
@@ -57,7 +60,8 @@ foreach ($cand in @(@("py", "-3.13"), @("python"), @("python3"))) {
     if ($ver -eq "3.13") { $pyLauncher = $cand; break }
 }
 if (-not $pyLauncher) {
-    Die "Python 3.13 not found. Install it (winget install Python.Python.3.13), then re-run."
+    Die ("Python 3.13 not found on PATH (tried: py -3.13, python3.13, python, python3). " +
+         "Install it (winget install Python.Python.3.13) or add your 3.13 to PATH, then re-run.")
 }
 $bootExe = $pyLauncher[0]; $bootPre = @($pyLauncher | Select-Object -Skip 1)
 Ok "using $bootExe $($bootPre -join ' ')"
