@@ -2,90 +2,99 @@
 name = "assistant"
 version = "0.1.0"
 description = "Atlas - a modular, local-first Windows AI assistant (Jarvis-style)."
+readme = "README.md"
 authors = [{ name = "Hoorain Saud" }]
-license = { text = "Proprietary" }
+license = "LicenseRef-Proprietary"
 requires-python = ">=3.13,<3.14"
+keywords = ["assistant", "ai", "agent", "voice", "llm", "windows", "local-first"]
+classifiers = [
+    # Trove marker that blocks accidental upload of this proprietary package.
+    "Private :: Do Not Upload",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: Microsoft :: Windows",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: End Users/Desktop",
+    "Topic :: Utilities",
+]
+
+# Base runtime. Everything platform- or feature-specific is an optional extra
+# below (all lazy-imported), so the core installs and unit-tests anywhere.
 dependencies = [
-    "pydantic (>=2.7,<3.0)",
-    "pydantic-settings (>=2.3,<3.0)",
-    "loguru (>=0.7.3,<0.8)",
-    "pyyaml (>=6.0,<7.0)",
-    "python-dotenv (>=1.0,<2.0)",
-    "anthropic (>=0.55,<2.0)",
-    "openai (>=1.90,<3.0)",
-    "google-genai (>=1.53,<2.0)",
-    "aiosqlite (>=0.20,<1.0)",
-    "chromadb (>=1.5,<2.0)",
-    "keyring (>=25.0,<26.0)",
-    "cryptography (>=42.0,<46.0)",
+    "pydantic>=2.7,<3.0",
+    "pydantic-settings>=2.3,<3.0",
+    "loguru>=0.7.3,<0.8",
+    "pyyaml>=6.0,<7.0",
+    "python-dotenv>=1.0,<2.0",
+    "anthropic>=0.55,<2.0",
+    "openai>=1.90,<3.0",
+    "google-genai>=1.53,<2.0",
+    "aiosqlite>=0.20,<1.0",
+    "chromadb>=1.5,<2.0",
+    "keyring>=25.0,<26.0",
+    "cryptography>=42.0,<46.0",
 ]
 
 [project.optional-dependencies]
 # Windows system automation. Not required to import or unit-test the app -
 # the automation facade lazy-imports these and reports a clean error if a
-# backend is missing. Install with: poetry install --extras automation
+# backend is missing. Install with: pip install -e ".[automation]"
 automation = [
-    "pywin32 (>=306)",
-    "pyautogui (>=0.9.54)",
-    "pyperclip (>=1.9,<2.0)",
-    "pycaw (>=20240210)",
-    "comtypes (>=1.4,<2.0)",
-    "screen-brightness-control (>=0.24,<1.0)",
-    "mss (>=9.0,<11.0)",
-    "opencv-python (>=4.9,<5.0)",
-    "windows-toasts (>=1.1,<2.0)",
+    "pywin32>=306",
+    "pyautogui>=0.9.54",
+    "pyperclip>=1.9,<2.0",
+    "pycaw>=20240210",
+    "comtypes>=1.4,<2.0",
+    "screen-brightness-control>=0.24,<1.0",
+    "mss>=9.0,<11.0",
+    "opencv-python>=4.9,<5.0",
+    "windows-toasts>=1.1,<2.0",
 ]
 # Screen understanding: OCR (RapidOCR on ONNX Runtime) and PDF text.
 vision = [
-    "rapidocr (>=2.0,<4.0)",
-    "onnxruntime (>=1.17,<2.0)",
-    "opencv-python (>=4.9,<5.0)",
-    "pypdf (>=4.0,<7.0)",
+    "rapidocr>=2.0,<4.0",
+    "onnxruntime>=1.17,<2.0",
+    "opencv-python>=4.9,<5.0",
+    "pypdf>=4.0,<7.0",
 ]
 # Voice loop: local Whisper STT, mic/speaker I/O, hotkey, Cartesia TTS.
 voice = [
-    "faster-whisper (>=1.1,<2.0)",
-    "sounddevice (>=0.5,<1.0)",
-    "pynput (>=1.7,<2.0)",
-    "cartesia (>=2.0,<4.0)",
+    "faster-whisper>=1.1,<2.0",
+    "sounddevice>=0.5,<1.0",
+    "pynput>=1.7,<2.0",
+    "cartesia>=2.0,<4.0",
 ]
-# Streaming voice: wake word + VAD + realtime partial STT (RealtimeSTT),
-# plus webrtcvad for the barge-in interrupt monitor. Adds torch (via
-# RealtimeSTT's Silero VAD) - kept out of the base 'voice' extra so simple
-# mode stays lean.
+# Streaming voice: wake word + VAD + realtime partial STT (RealtimeSTT), plus
+# webrtcvad for the barge-in interrupt monitor. Adds torch (via RealtimeSTT's
+# Silero VAD) - kept out of the base 'voice' extra so simple mode stays lean.
 voice-streaming = [
-    "realtimestt (>=0.3,<2.0)",
-    "openwakeword (>=0.6,<1.0)",      # keyless wake word (default engine)
-    "webrtcvad-wheels (>=2.0,<3.0)",  # VAD on the AEC-cleaned signal
-    "aec-audio-processing (>=1.0,<2.0)",  # WebRTC APM / AEC3 (Windows wheel)
+    "realtimestt>=0.3,<2.0",
+    "openwakeword>=0.6,<1.0",       # keyless wake word (default engine)
+    "webrtcvad-wheels>=2.0,<3.0",   # VAD on the AEC-cleaned signal
+    "aec-audio-processing>=1.0,<2.0",  # WebRTC APM / AEC3 (Windows wheel)
 ]
-# PySide6 desktop shell: floating bubble, chat window, voice visualizer.
+# PySide6 desktop shell: floating orb, glass window, dashboard, visualizer.
 desktop = [
-    "PySide6 (>=6.8,<7.0)",
-    "qasync (>=0.27,<1.0)",  # bridges asyncio (agent/voice pipelines) with the Qt loop
-    "ruamel.yaml (>=0.18,<1.0)",  # comment-preserving config.yaml edits from Settings
+    "PySide6>=6.8,<7.0",
+    "qasync>=0.27,<1.0",            # bridges asyncio (agent/voice) with the Qt loop
+    "ruamel.yaml>=0.18,<1.0",       # comment-preserving config.yaml edits from Settings
 ]
-
 # Web-facing plugins: search/news/wiki, weather, markets, YouTube, downloads,
 # Playwright browser automation, and research-mode synthesis.
 web = [
-    "httpx (>=0.27,<1.0)",
-    "ddgs (>=6.0,<12.0)",           # keyless DuckDuckGo search/news (maintained fork)
-    "trafilatura (>=1.12,<3.0)",    # main-content extraction for research reading
-    "yt-dlp (>=2024.1.0)",          # keyless YouTube search + downloads
-    "playwright (>=1.40,<2.0)",     # browser automation (needs 'playwright install chromium')
+    "httpx>=0.27,<1.0",
+    "ddgs>=6.0,<12.0",             # keyless DuckDuckGo search/news (maintained fork)
+    "trafilatura>=1.12,<3.0",      # main-content extraction for research reading
+    "yt-dlp>=2024.1.0",            # keyless YouTube search + downloads
+    "playwright>=1.40,<2.0",       # browser automation (needs 'playwright install chromium')
 ]
-
 # Spotify integration: official Web API over HTTPS (OAuth via secret store).
-spotify = [
-    "httpx (>=0.27,<1.0)",
-]
-
-# Google Calendar integration: official Calendar API v3 over HTTPS (OAuth via
-# secret store). Uses the REST API directly, not google-api-python-client.
-google-calendar = [
-    "httpx (>=0.27,<1.0)",
-]
+spotify = ["httpx>=0.27,<1.0"]
+# Google Calendar: official Calendar API v3 over HTTPS (OAuth via secret store).
+google-calendar = ["httpx>=0.27,<1.0"]
+# There is no bundled "all" extra (Poetry forbids self-referential extras).
+# For the full Windows experience install several extras at once, e.g.:
+#   pip install -e ".[automation,vision,voice,desktop,web]"
+# or use the pinned requirements-full.txt.
 
 [project.scripts]
 assistant = "assistant.__main__:main"

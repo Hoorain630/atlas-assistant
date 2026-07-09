@@ -7857,4 +7857,4 @@ web = ["ddgs", "httpx", "playwright", "trafilatura", "yt-dlp"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.13,<3.14"
-content-hash = "b3c4bfb59684c2ffae18b784867ae1f1ce61c15b86ffc4a47f7ddfe191e2be31"
+content-hash = "afee8729993f65959422c9a21a5dd7ad8b66f7de972e6be6378996df4a0c8cbf"
