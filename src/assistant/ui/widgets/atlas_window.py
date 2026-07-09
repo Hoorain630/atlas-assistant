@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from loguru import logger
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QGridLayout,
@@ -76,24 +77,36 @@ class HomePage(QWidget):
         root.addWidget(self.chat, 1)
         self.orb = OrbWidget(diameter=132)
         root.addWidget(self.orb, 0, Qt.AlignmentFlag.AlignHCenter)
+        self._memory_card: cards.Card | None = None
 
     def set_voice_state(self, state: str) -> None:
         self.orb.set_voice_state(state)
 
     def populate(self, snap: HomeSnapshot) -> None:
         _clear(self._grid)
+        memory = "…" if snap.memory_count is None else str(snap.memory_count)
         stats = [
             ("Upcoming", str(snap.events_upcoming), snap.next_event or "No events scheduled"),
             ("Open tasks", str(snap.open_todos), "on your todo list"),
-            ("Memory", str(snap.memory_count), "things remembered"),
+            ("Memory", memory, "things remembered"),
             ("Plugins", str(snap.plugin_count), "capabilities ready"),
         ]
-        for col, (title, value, hint) in enumerate(stats):
-            self._grid.addWidget(cards.stat_card(title, value, hint=hint), 0, col)
+        built = [cards.stat_card(title, value, hint=hint) for title, value, hint in stats]
+        for col, card in enumerate(built):
+            self._grid.addWidget(card, 0, col)
+        self._memory_card = built[2]  # updated later by set_memory_count
         self._grid.addWidget(cards.list_card("Reminders", snap.reminder_lines,
                                              empty="No reminders set."), 1, 0, 1, 2)
         self._grid.addWidget(cards.list_card("Tasks", snap.todo_lines,
                                              empty="Nothing on your list."), 1, 2, 1, 2)
+
+    def set_memory_count(self, count: int) -> None:
+        if self._memory_card is None:
+            return
+        for label in self._memory_card.findChildren(QLabel):
+            if label.objectName() == "cardbig":
+                label.setText(str(count))
+                return
 
 
 class CalendarPage(QWidget):
@@ -398,7 +411,14 @@ class AtlasWindow(GlassWindow):
 
     async def _load_home(self) -> None:
         assert self._home_data is not None
-        self.home.populate(await self._home_data.snapshot())
+        try:
+            # Fast productivity data first so the cards appear immediately...
+            self.home.populate(await self._home_data.snapshot())
+            # ...then fill in the long-term memory count (a cold ChromaDB open
+            # can take a second; it must not hold up the rest of the dashboard).
+            self.home.set_memory_count(await self._home_data.memory_count())
+        except Exception:
+            logger.opt(exception=True).error("Home dashboard failed to load")
 
     async def _load_calendar(self) -> None:
         assert self._home_data is not None

@@ -43,7 +43,8 @@ async def test_snapshot_reads_real_rows(db: Database) -> None:
     assert any("ship the reskin" in line for line in snap.todo_lines)
     assert any("call mom" in line for line in snap.reminder_lines)
     assert snap.plugin_count == 3
-    assert snap.memory_count == 0
+    assert snap.memory_count == 0  # no long-term store -> resolved eagerly to 0
+    assert await data.memory_count() == 0
 
 
 async def test_snapshot_empty_is_graceful(db: Database) -> None:

@@ -24,7 +24,7 @@ class HomeSnapshot:
     calendar_lines: list[str] = field(default_factory=list)
     todo_lines: list[str] = field(default_factory=list)
     reminder_lines: list[str] = field(default_factory=list)
-    memory_count: int = 0
+    memory_count: int | None = None  # None = still loading (cold ChromaDB open)
     plugin_count: int = 0
     open_todos: int = 0
 
@@ -39,10 +39,13 @@ class HomeData:
         self._scheduled = ScheduledRepository(container.db)
 
     async def snapshot(self) -> HomeSnapshot:
+        """Fast dashboard data (~10 ms). The long-term memory count is deferred
+        to :meth:`memory_count` so a cold ChromaDB open never blocks the cards."""
         events = await self._calendar.upcoming(limit=20)
         todos = await self._todos.list()
         reminders = await self._scheduled.active()
-        memory = await self._c.long_term.count() if self._c.long_term is not None else 0
+        # None -> "loading"; only 0 when there is no long-term store at all.
+        memory = None if self._c.long_term is not None else 0
 
         calendar_lines = [_event_line(event.start_at, event.title) for event in events[:5]]
         todo_lines = [f"[{todo.priority}]  {todo.text}" for todo in todos[:5]]
@@ -59,6 +62,12 @@ class HomeData:
             plugin_count=len(self._c.plugins.names),
             open_todos=len(todos),
         )
+
+    async def memory_count(self) -> int:
+        """Long-term memory item count (may open ChromaDB lazily; can be slow)."""
+        if self._c.long_term is None:
+            return 0
+        return await self._c.long_term.count()
 
     async def calendar_lines(self, *, limit: int = 25) -> list[str]:
         events = await self._calendar.upcoming(limit=limit)
