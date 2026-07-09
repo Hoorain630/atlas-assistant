@@ -14,13 +14,9 @@ from PySide6.QtWidgets import QWidget
 from assistant.ui import theme
 from assistant.ui.widgets.levels import bar_levels
 
-_STATE_COLORS = {
-    "idle": theme.SUBTEXT,
-    "listening": theme.ACCENT,
-    "processing": theme.ACCENT_SOFT,
-    "speaking": theme.ACCENT,
-    "interrupted": QColor(240, 130, 130),
-}
+# Valid voice states (colours come from theme.state_color at paint time so the
+# visualizer follows a light/dark theme switch).
+_STATES = ("idle", "listening", "processing", "speaking", "interrupted")
 
 
 class VoiceVisualizer(QWidget):
@@ -46,7 +42,7 @@ class VoiceVisualizer(QWidget):
         return self._state
 
     def set_state(self, state: str) -> None:
-        if state in _STATE_COLORS and state != self._state:
+        if state in _STATES and state != self._state:
             self._state = state
             self.update()
 
@@ -58,7 +54,7 @@ class VoiceVisualizer(QWidget):
     def paintEvent(self, event: object) -> None:  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        color = _STATE_COLORS.get(self._state, theme.SUBTEXT)
+        color = theme.state_color(self._state)
         width = self.width()
         height = self.height()
         gap = 4.0

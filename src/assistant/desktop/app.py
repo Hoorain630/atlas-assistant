@@ -1,9 +1,9 @@
 """The PySide6 desktop shell entry point (``assistant desktop``).
 
-Boots the container, wires the agent pipeline to the glass UI over the event
-bus, and runs Qt and asyncio together via qasync. The bubble floats always
-on top; clicking it grows the chat window; typing routes through the agent
-pipeline; the visualizer reflects the assistant's live I/O state.
+Boots the container, wires the agent pipeline to the reskinned Atlas UI over
+the event bus, and runs Qt and asyncio together via qasync. A floating bubble
+launches the main window; the top search bar and Ctrl+K palette route through
+the agent pipeline; the sidebar switches pages; cards show real data only.
 """
 
 from __future__ import annotations
@@ -16,11 +16,10 @@ from assistant.agents.pipeline import build_pipeline
 from assistant.core.container import Container
 from assistant.desktop.admin_data import AdminData
 from assistant.desktop.bridge import UiBridge
-from assistant.desktop.view_controller import ViewController
+from assistant.desktop.home_data import HomeData
 from assistant.ui import theme
-from assistant.ui.widgets.admin import AdminWindow
+from assistant.ui.widgets.atlas_window import AtlasWindow
 from assistant.ui.widgets.bubble import AssistantBubble
-from assistant.ui.widgets.chat_window import ChatWindow
 
 
 def run_desktop(
@@ -33,8 +32,10 @@ def run_desktop(
     from PySide6.QtWidgets import QApplication
 
     app = cast(QApplication, QApplication.instance() or QApplication([]))
-    app.setQuitOnLastWindowClosed(False)  # frameless tool windows must not quit the app
-    app.setStyleSheet(theme.STYLESHEET)
+    app.setQuitOnLastWindowClosed(False)  # frameless windows must not quit the app
+    theme.set_theme("light")  # Atlas light identity is primary
+    theme.load_fonts()
+    app.setStyleSheet(theme.stylesheet())
 
     loop = qasync.QEventLoop(app)
     asyncio.set_event_loop(loop)
@@ -45,29 +46,44 @@ def run_desktop(
 async def _amain(*, profile: str | None, debug: bool | None, provider: str | None) -> None:
     container = await Container.create(profile=profile, debug=debug, quiet_console=True)
     # No confirmer is wired in the GUI yet, so confirm/dangerous tool calls
-    # fail closed (denied). A GUI approval dialog arrives with the settings phase.
+    # fail closed (denied). A GUI approval dialog is the next step.
     pipeline = build_pipeline(container, provider=provider)
     pipeline.start()
     bridge = UiBridge(container.bus, pipeline)
 
+    window = AtlasWindow(HomeData(container), AdminData(container))
     bubble = AssistantBubble()
-    window = ChatWindow()
-    controller = ViewController(bubble, window)
-    admin = AdminWindow(AdminData(container))
 
     bridge.userMessage.connect(window.add_user)
     bridge.responseReceived.connect(window.add_assistant)
     bridge.routed.connect(window.set_route)
     bridge.voiceStateChanged.connect(window.set_voice_state)
     bridge.voiceStateChanged.connect(bubble.set_state)
+    bridge.notification.connect(window.notify)
+    bridge.pomodoroPhase.connect(window.focus.set_status)
     window.submitted.connect(bridge.send)
-    window.settingsRequested.connect(admin.open)
+
+    def show_window() -> None:
+        bubble.hide()
+        window.show()
+        window.raise_()
+        window.activateWindow()
+        window.navigate("home")
+        window.focus_search()
+
+    def show_bubble() -> None:
+        window.hide()
+        bubble.show()
+        bubble.raise_()
+
+    bubble.clicked.connect(show_window)
+    window.collapseRequested.connect(show_bubble)
 
     quit_event = asyncio.Event()
     bubble.quitRequested.connect(quit_event.set)
 
-    controller.show_bubble()
-    logger.info("Desktop shell ready")
+    bubble.show()  # start collapsed as a floating launcher
+    logger.info("Desktop shell ready (Atlas light theme)")
     try:
         await quit_event.wait()
     finally:

@@ -54,7 +54,7 @@ def _h2(text: str) -> QLabel:
 
 def _stat_card(label: str) -> tuple[QWidget, QLabel]:
     card = QWidget()
-    card.setStyleSheet("background: rgba(255,255,255,12); border-radius: 14px;")
+    card.setObjectName("card")
     box = QVBoxLayout(card)
     box.setContentsMargins(16, 14, 16, 14)
     value = QLabel("-")

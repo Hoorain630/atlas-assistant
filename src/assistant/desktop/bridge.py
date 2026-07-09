@@ -16,6 +16,7 @@ from PySide6.QtCore import QObject, Signal
 
 from assistant.agents.events import IntentClassified, VoiceStateChanged
 from assistant.core.bus import EventBus
+from assistant.plugins.events import PomodoroPhaseChanged, ScheduledFired, TimerFired
 
 
 class _Pipeline(Protocol):
@@ -29,6 +30,8 @@ class UiBridge(QObject):
     responseReceived = Signal(str)
     routed = Signal(str, str)  # agent, reason
     voiceStateChanged = Signal(str)
+    notification = Signal(str, str)  # title, body - real reminders/alarms/timers
+    pomodoroPhase = Signal(str)      # status text for the Focus page
 
     def __init__(self, bus: EventBus, pipeline: _Pipeline) -> None:
         super().__init__()
@@ -37,6 +40,9 @@ class UiBridge(QObject):
         self._subscriptions = [
             bus.subscribe(IntentClassified, self._on_intent, name="ui-bridge"),
             bus.subscribe(VoiceStateChanged, self._on_voice, name="ui-bridge"),
+            bus.subscribe(ScheduledFired, self._on_scheduled, name="ui-bridge"),
+            bus.subscribe(TimerFired, self._on_timer, name="ui-bridge"),
+            bus.subscribe(PomodoroPhaseChanged, self._on_pomodoro, name="ui-bridge"),
         ]
 
     def close(self) -> None:
@@ -49,6 +55,21 @@ class UiBridge(QObject):
 
     async def _on_voice(self, event: VoiceStateChanged) -> None:
         self.voiceStateChanged.emit(event.state)
+
+    async def _on_scheduled(self, event: ScheduledFired) -> None:
+        self.notification.emit(event.kind.capitalize(), event.label)
+
+    async def _on_timer(self, event: TimerFired) -> None:
+        self.notification.emit("Timer", f"'{event.label}' finished")
+
+    async def _on_pomodoro(self, event: PomodoroPhaseChanged) -> None:
+        if event.phase == "done":
+            status = "Session complete — nice work!"
+        else:
+            phase = {"work": "Focus time", "break": "Break"}.get(event.phase, event.phase)
+            status = f"{phase} · cycle {event.cycle}/{event.total_cycles}"
+        self.pomodoroPhase.emit(status)
+        self.notification.emit("Pomodoro", status)
 
     def send(self, text: str) -> None:
         """Fire off a turn (called from the UI thread)."""

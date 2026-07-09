@@ -44,8 +44,9 @@ class ChatView(QWidget):
 
     submitted = Signal(str)
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, *, show_composer: bool = True) -> None:
         super().__init__(parent)
+        self._input: QLineEdit | None = None
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(10)
@@ -64,20 +65,23 @@ class ChatView(QWidget):
         self._route.setObjectName("routebadge")
         root.addWidget(self._route)
 
-        composer = QHBoxLayout()
-        composer.setSpacing(8)
-        self._input = QLineEdit()
-        self._input.setObjectName("composer")
-        self._input.setPlaceholderText("Ask me anything...")
-        self._input.returnPressed.connect(self._submit)
-        send = QPushButton("Send")
-        send.setObjectName("send")
-        send.clicked.connect(self._submit)
-        composer.addWidget(self._input, 1)
-        composer.addWidget(send)
-        root.addLayout(composer)
+        if show_composer:
+            composer = QHBoxLayout()
+            composer.setSpacing(8)
+            self._input = QLineEdit()
+            self._input.setObjectName("composer")
+            self._input.setPlaceholderText("Ask me anything...")
+            self._input.returnPressed.connect(self._submit)
+            send = QPushButton("Send")
+            send.setObjectName("send")
+            send.clicked.connect(self._submit)
+            composer.addWidget(self._input, 1)
+            composer.addWidget(send)
+            root.addLayout(composer)
 
     def _submit(self) -> None:
+        if self._input is None:
+            return
         text = self._input.text().strip()
         if text:
             self._input.clear()
@@ -105,4 +109,5 @@ class ChatView(QWidget):
         bar.setValue(bar.maximum())
 
     def focus_input(self) -> None:
-        self._input.setFocus()
+        if self._input is not None:
+            self._input.setFocus()
