@@ -155,6 +155,14 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **Research mode** (`web/research.py` `ResearchEngine`): search → read top results (trafilatura + fallback) → LLM synthesis with inline `[n]` citations + a Sources list. The **Research agent now uses it** (built in `build_pipeline`), degrading to a model-knowledge answer on `WebError`.
 - `web` extra: ddgs, trafilatura, yt-dlp, playwright, httpx. Config: `web` section.
 
+## Productivity (`productivity/` + plugins)
+
+- **Persisted in the Phase-3 DB** (migration v3→4: `calendar_events`, `todos`, `scheduled_events`, `clipboard_history`). `productivity/store.py` holds the repositories; `productivity/models.py` the dataclasses; `productivity/timeparse.py` pure time parsing.
+- **Plugins** (`plugins/builtin/`, all safe-tier): `calendar` (local-first; docstring marks the Google Calendar hook — sync against `CalendarRepository`, **not built**), `todo`, `reminders` (one-off at ISO datetime / +N min), `alarms` (time-of-day, optional daily), `pomodoro` (in-memory cycles), `clipboard_history` (searchable rolling buffer, opt-in `watch` auto-capture). Non-LLM ones extend **`_tool_base.ToolPlugin`** (ValueError→"ERROR:"). The existing `timer` plugin (in-memory countdowns) covers timers.
+- **Reminders/alarms scheduler** (`productivity/scheduler.py`): a **process-wide singleton** (`get_scheduler`) shared by both plugins — arms an asyncio task per event, re-arms pending on startup, fires past-due-while-offline promptly, daily alarms roll over, publishes `ScheduledFired`. Container calls `shutdown_scheduler()` in aclose.
+- **Thin LLM plugins** (`_llm_base.LlmPlugin`, well-built prompts over `services.llm`): `translate`, `writing_assistant`, `summarize`, `email_draft`, `meeting_notes`.
+- Each plugin has its own test file; plus `productivity/` domain tests (store, scheduler, timeparse). Shared `FakeRouter` in `tests/plugins/conftest.py`.
+
 ## Agent layer (`agents/`)
 
 - Event-driven multi-agent pipeline; **agents talk ONLY over the Phase-1 bus — no agent imports another agent** (they may import shared capabilities: router, registry, long_term). Composition root is `pipeline.build_pipeline(container, provider)`.
@@ -193,4 +201,5 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **Phase 13 desktop shell (done)**: PySide6 glass UI (`assistant desktop`) — floating bubble, chat window wired to the agent pipeline, state-driven voice visualizer/mic, smooth bubble↔window animation; qasync bridges Qt+asyncio.
 - **Phase 14 admin screens (done)**: Settings/Plugins/Memory/Logs/Dashboard in a tabbed AdminWindow (gear button), backed by `AdminData`; API keys → encrypted secret store, config edits via comment-preserving ruamel. Offscreen-render + real-container reads verified. Default LLM provider fixed to groq (no anthropic key) + Execution agent degrades gracefully on flaky tool-calling.
 - **Phase 15 web plugins (done)**: search/news/wiki, weather, stocks/crypto, YouTube, downloads (confirm-gated outside the downloads folder), Playwright browser automation, and research mode (cited synthesis) wired into the Research agent. All keyless; live-verified against real services.
-- **Next**: GUI confirmation dialog (last desktop piece); agent short-term context/memory continuity; vision follow-up (icon/chart detection); voice custom wake models + token→TTS streaming.
+- **Phase 16 productivity plugins (done)**: calendar (local-first + Google hook noted), todo, reminders, alarms, pomodoro, clipboard history, and thin LLM tools (translate/writing/summarize/email/meeting-notes); all DB-persisted where relevant. Live-verified.
+- **Next**: GUI confirmation dialog (last desktop piece); Google Calendar integration; agent short-term context/memory continuity; vision follow-up (icon/chart detection); voice custom wake models + token→TTS streaming.
