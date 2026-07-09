@@ -128,6 +128,43 @@ def test_display_name_is_configurable(qtbot) -> None:
     assert window.home._greeting.text().rstrip(".").split()[-1] != ""
 
 
+def test_command_palette_dispatch(qtbot) -> None:
+    window = AtlasWindow(None, None)
+    qtbot.addWidget(window)
+    window._on_command("focus")
+    assert window._stack.currentWidget() is window.focus
+
+    was_dark = theme.active().is_dark
+    window._on_command("theme")
+    assert theme.active().is_dark is not was_dark
+    window._on_command("theme")  # restore
+
+    assert window._notifications.isHidden() is True
+    window._on_command("notifications")
+    assert window._notifications.isHidden() is False
+
+
+def test_window_delegations(qtbot) -> None:
+    window = AtlasWindow(None, None)
+    qtbot.addWidget(window)
+    window.notify("Reminder", "stand up")
+    assert window._notifications.count == 1
+    window.set_amplitude(0.7)          # forwards to the orb ring without raising
+    window.add_assistant("hello")      # reveals the conversation panel
+    assert window.home._conversation.isHidden() is False
+
+
+def test_ask_navigates_home_and_emits(qtbot) -> None:
+    window = AtlasWindow(None, None)
+    qtbot.addWidget(window)
+    window.navigate("apps")
+    emitted: list[str] = []
+    window.submitted.connect(emitted.append)
+    window._ask("what's the weather")
+    assert emitted == ["what's the weather"]
+    assert window._stack.currentWidget() is window.home
+
+
 def test_greeting_does_not_overlap_the_side_cards(qtbot) -> None:
     window = AtlasWindow(None, None)
     window.resize(940, 640)

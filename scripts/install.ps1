@@ -17,6 +17,9 @@
 .PARAMETER Browser
     Also run 'playwright install chromium' (for the web browser plugin).
 
+.PARAMETER NoKeys
+    Skip the interactive API-key prompt (for automated / unattended installs).
+
 .PARAMETER SkipSmoke
     Skip the first-run smoke test.
 
@@ -30,6 +33,7 @@ param(
     [string]$Extras = "automation,vision,voice,desktop,web",
     [switch]$Pinned,
     [switch]$Browser,
+    [switch]$NoKeys,
     [switch]$SkipSmoke
 )
 
@@ -95,6 +99,11 @@ if ($Browser) {
 }
 
 # --- 5. API keys -> .env ---------------------------------------------------
+if ($NoKeys) {
+    Step "Skipping API-key prompt (-NoKeys)"
+    Warn "Set keys later in .env or via 'assistant secrets set <KEY>'."
+}
+else {
 Step "API keys (stored in .env; press Enter to skip any)"
 $envFile = Join-Path $root ".env"
 $vals = [ordered]@{}
@@ -120,6 +129,7 @@ foreach ($k in $vals.Keys) { $lines += "`n$k=$($vals[$k])" }
 Set-Content -Path $envFile -Value $lines -Encoding UTF8
 Ok "wrote $envFile"
 if (-not $vals["GROQ_API_KEY"]) { Warn "No GROQ_API_KEY set - chat will error until a provider key is configured." }
+}
 
 # --- 6. first-run smoke test ----------------------------------------------
 if (-not $SkipSmoke) {

@@ -189,3 +189,22 @@ def test_orb_widget_follows_voice_state(qtbot, tmp_path: Path) -> None:
     orb.set_amplitude(0.9)
     orb._tick()  # advances animation + envelope without raising  # noqa: SLF001
     assert orb.state == "speaking"
+
+
+def test_orb_amplitude_target(qtbot, tmp_path: Path) -> None:
+    pytest.importorskip("PySide6")
+    from assistant.ui.orb.orb_widget import OrbWidget
+
+    orb = OrbWidget(diameter=64, assets_dir=tmp_path)
+    qtbot.addWidget(orb)
+
+    orb.set_amplitude(0.6)
+    assert orb._amplitude_target() == pytest.approx(0.6)  # recent real amplitude wins
+
+    orb._last_real_amp = 0.0  # make the real sample stale (idle -> silent)
+    assert orb._amplitude_target() == 0.0
+
+    orb.set_voice_state("speaking")  # speaking + no real amp -> synthetic pulse keeps it alive
+    orb._last_real_amp = 0.0
+    synthetic = orb._amplitude_target()
+    assert 0.0 < synthetic <= 1.0
