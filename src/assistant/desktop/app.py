@@ -60,7 +60,7 @@ async def _amain(*, profile: str | None, debug: bool | None, provider: str | Non
     bridge.voiceStateChanged.connect(window.set_voice_state)
     bridge.voiceStateChanged.connect(bubble.set_state)
     bridge.notification.connect(window.notify)
-    bridge.pomodoroPhase.connect(window.focus.set_status)
+    bridge.pomodoroPhase.connect(window.set_focus_status)
     window.submitted.connect(bridge.send)
 
     def show_window() -> None:

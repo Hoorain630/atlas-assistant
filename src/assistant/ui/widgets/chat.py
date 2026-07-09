@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from loguru import logger
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -44,9 +45,13 @@ class ChatView(QWidget):
 
     submitted = Signal(str)
 
-    def __init__(self, parent: QWidget | None = None, *, show_composer: bool = True) -> None:
+    def __init__(
+        self, parent: QWidget | None = None, *, show_composer: bool = True,
+        show_routing: bool = False,
+    ) -> None:
         super().__init__(parent)
         self._input: QLineEdit | None = None
+        self._show_routing = show_routing
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(10)
@@ -63,6 +68,7 @@ class ChatView(QWidget):
 
         self._route = QLabel("")
         self._route.setObjectName("routebadge")
+        self._route.setVisible(self._show_routing)
         root.addWidget(self._route)
 
         if show_composer:
@@ -94,8 +100,19 @@ class ChatView(QWidget):
         self._add(text, is_user=False)
 
     def set_route(self, agent: str, reason: str) -> None:
-        note = f" - {reason}" if reason else ""
-        self._route.setText(f"routed to {agent}{note}")
+        # Internal routing is a debug detail, not user-facing chat. It always
+        # goes to the log (visible in the Phase-14 Logs viewer); the in-chat
+        # badge only shows when routing debug is explicitly enabled.
+        logger.debug("routed to {} - {}", agent, reason or "(no reason)")
+        if self._show_routing:
+            note = f" - {reason}" if reason else ""
+            self._route.setText(f"routed to {agent}{note}")
+
+    def set_debug_routing(self, enabled: bool) -> None:
+        self._show_routing = enabled
+        self._route.setVisible(enabled)
+        if not enabled:
+            self._route.setText("")
 
     def clear_route(self) -> None:
         self._route.setText("")

@@ -300,6 +300,26 @@ QFrame#notifitem {{
     border-radius: 12px;
 }}
 QLabel#notiftitle {{ font-weight: 600; }}
+
+/* --- Home hero (over the atmospheric background) --- */
+QLabel#hero-greeting {{ font-size: 30px; font-weight: 600; color: {_rgba(p.text)}; }}
+QLabel#hero-subtitle {{ font-size: 15px; color: {_rgba(p.subtext)}; }}
+QFrame#herocard, QFrame#convpanel {{
+    background: {_rgba(p.raised)}; border: 1px solid {_rgba(p.border)};
+    border-radius: 18px;
+}}
+QLabel#herocard-title {{
+    font-size: 11px; font-weight: 700; color: {_rgba(p.subtext)}; letter-spacing: 1px;
+}}
+QLabel#herocard-big {{ font-size: 19px; font-weight: 600; color: {_rgba(p.text)}; }}
+QPushButton#action-btn {{
+    background: {_rgba(p.raised)}; border: 1px solid {_rgba(p.border)};
+    border-radius: 16px; font-size: 20px; color: {_rgba(p.text)};
+}}
+QPushButton#action-btn:hover {{
+    background: {_rgba(p.accent_surface)}; border: 1px solid {_rgba(p.accent)};
+}}
+QLabel#action-label {{ font-size: 11px; color: {_rgba(p.subtext)}; }}
 """
 
 

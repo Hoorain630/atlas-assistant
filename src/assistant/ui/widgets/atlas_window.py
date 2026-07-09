@@ -12,8 +12,8 @@ from collections.abc import Callable
 
 from loguru import logger
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QPainter, QPainterPath
 from PySide6.QtWidgets import (
-    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLayout,
@@ -29,7 +29,7 @@ from assistant.desktop.admin_data import AdminData
 from assistant.desktop.home_data import HomeData, HomeSnapshot
 from assistant.ui import theme
 from assistant.ui.orb.orb_widget import OrbWidget
-from assistant.ui.widgets import cards
+from assistant.ui.widgets import cards, hero
 from assistant.ui.widgets.admin import (
     DashboardScreen,
     LogsScreen,
@@ -58,55 +58,92 @@ def _clear(layout: QLayout) -> None:
 
 
 class HomePage(QWidget):
-    """Dashboard cards (real data) + a compact conversation transcript."""
+    """The hero Home dashboard: atmospheric background, centered orb, greeting,
+    action shortcuts, and floating Focus / Today cards (all real data)."""
+
+    actionRequested = Signal(str)  # search-bar prefix from an action shortcut
 
     def __init__(self) -> None:
         super().__init__()
         root = QVBoxLayout(self)
-        root.setContentsMargins(4, 0, 4, 4)
-        root.setSpacing(14)
-        greeting = QLabel("Welcome back")
-        greeting.setObjectName("h1")
-        root.addWidget(greeting)
+        root.setContentsMargins(24, 12, 24, 16)
+        root.setSpacing(8)
+        root.addStretch(2)
 
-        self._grid = QGridLayout()
-        self._grid.setSpacing(12)
-        root.addLayout(self._grid)
+        self._greeting = QLabel(hero.greeting_text())
+        self._greeting.setObjectName("hero-greeting")
+        self._greeting.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        subtitle = QLabel("What shall we create today?")
+        subtitle.setObjectName("hero-subtitle")
+        subtitle.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        root.addWidget(self._greeting)
+        root.addWidget(subtitle)
+        root.addSpacing(6)
 
-        self.chat = ChatView(show_composer=False)
-        root.addWidget(self.chat, 1)
-        self.orb = OrbWidget(diameter=132)
+        self.orb = OrbWidget(diameter=210)
         root.addWidget(self.orb, 0, Qt.AlignmentFlag.AlignHCenter)
-        self._memory_card: cards.Card | None = None
+        root.addSpacing(6)
+
+        self._shortcuts = hero.ActionShortcuts()
+        self._shortcuts.triggered.connect(self.actionRequested.emit)
+        root.addWidget(self._shortcuts, 0, Qt.AlignmentFlag.AlignHCenter)
+        root.addStretch(3)
+
+        # Floating over the background (positioned in resizeEvent).
+        self.focus_card = hero.FocusCard(parent=self)
+        self.today_card = hero.TodayCard(parent=self)
+        self.chat = ChatView(show_composer=False)
+        self._conversation = hero.ConversationPanel(self.chat, parent=self)
+        self._conversation.dismissed.connect(self._hide_conversation)
+
+    def resizeEvent(self, event: object) -> None:  # noqa: N802 - Qt override
+        super().resizeEvent(event)  # type: ignore[arg-type]
+        m = 8
+        cw = self.focus_card.width()
+        x = self.width() - cw - m
+        self.focus_card.setGeometry(x, m, cw, 116)
+        self.today_card.setGeometry(x, m + 116 + 12, cw, 168)
+        pw = max(360, min(600, self.width() - cw - m * 3 - 20))
+        ph = 210
+        px = max(m, (self.width() - cw - m - pw) // 2)
+        self._conversation.setGeometry(px, self.height() - ph - m, pw, ph)
+
+    # -- state ---------------------------------------------------------------
+
+    def refresh_greeting(self) -> None:
+        self._greeting.setText(hero.greeting_text())
 
     def set_voice_state(self, state: str) -> None:
         self.orb.set_voice_state(state)
 
-    def populate(self, snap: HomeSnapshot) -> None:
-        _clear(self._grid)
-        memory = "…" if snap.memory_count is None else str(snap.memory_count)
-        stats = [
-            ("Upcoming", str(snap.events_upcoming), snap.next_event or "No events scheduled"),
-            ("Open tasks", str(snap.open_todos), "on your todo list"),
-            ("Memory", memory, "things remembered"),
-            ("Plugins", str(snap.plugin_count), "capabilities ready"),
-        ]
-        built = [cards.stat_card(title, value, hint=hint) for title, value, hint in stats]
-        for col, card in enumerate(built):
-            self._grid.addWidget(card, 0, col)
-        self._memory_card = built[2]  # updated later by set_memory_count
-        self._grid.addWidget(cards.list_card("Reminders", snap.reminder_lines,
-                                             empty="No reminders set."), 1, 0, 1, 2)
-        self._grid.addWidget(cards.list_card("Tasks", snap.todo_lines,
-                                             empty="Nothing on your list."), 1, 2, 1, 2)
+    def set_focus_status(self, text: str) -> None:
+        self.focus_card.set_status(text)
 
-    def set_memory_count(self, count: int) -> None:
-        if self._memory_card is None:
-            return
-        for label in self._memory_card.findChildren(QLabel):
-            if label.objectName() == "cardbig":
-                label.setText(str(count))
-                return
+    def populate(self, snap: HomeSnapshot) -> None:
+        self.today_card.set_events(snap.calendar_lines)
+
+    # -- conversation --------------------------------------------------------
+
+    def add_user(self, text: str) -> None:
+        self._show_conversation()
+        self.chat.add_user(text)
+
+    def add_assistant(self, text: str) -> None:
+        self._show_conversation()
+        self.chat.add_assistant(text)
+
+    def set_route(self, agent: str, reason: str) -> None:
+        self.chat.set_route(agent, reason)
+
+    def _show_conversation(self) -> None:
+        if not self._conversation.isVisible():
+            self._conversation.show()
+            self._conversation.raise_()
+            self._shortcuts.hide()  # give the conversation the stage
+
+    def _hide_conversation(self) -> None:
+        self._conversation.hide()
+        self._shortcuts.show()
 
 
 class CalendarPage(QWidget):
@@ -258,6 +295,7 @@ class AtlasWindow(GlassWindow):
         self.resize(*WINDOW_SIZE)
         self._home_data = home_data
         self._maximized = False
+        self._home_active = True  # Home paints the full-bleed atmosphere
 
         # --- top bar: search + actions + Windows-style controls ---
         self._titlebar = TitleBar(self)
@@ -303,6 +341,7 @@ class AtlasWindow(GlassWindow):
 
         self.focus.command.connect(self.submitted.emit)
         self.apps.command.connect(self.submitted.emit)
+        self.home.actionRequested.connect(self._on_action)
 
         # --- overlays ---
         self._notifications = NotificationCenter(parent=self)
@@ -335,20 +374,43 @@ class AtlasWindow(GlassWindow):
 
     # -- navigation + actions ------------------------------------------------
 
+    def paintEvent(self, event: object) -> None:  # noqa: N802 - Qt override
+        super().paintEvent(event)  # shadow + frosted panel + border
+        if not self._home_active:
+            return
+        # Overlay the full-bleed atmosphere within the rounded content rect, so
+        # it sits behind the sidebar and content alike (no white seam).
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = self._content_rect()
+        path = QPainterPath()
+        path.addRoundedRect(rect, self._radius, self._radius)
+        painter.setClipPath(path)
+        hero.paint_atmosphere(painter, rect)
+
     def navigate(self, key: str) -> None:
         page = self._pages.get(key)
         if page is None:
             return
         if self.settings is not None and key != "settings":
             self.settings.deactivate()
+        self._home_active = key == "home"
+        self.update()  # repaint the base (atmosphere on Home, frosted elsewhere)
         self._sidebar.select(key)
         self._stack.setCurrentWidget(page)
         if key == "home":
+            self.home.refresh_greeting()
             self.refresh_home()
         elif key == "calendar":
             self.refresh_calendar()
         elif key == "settings" and self.settings is not None:
             self.settings.activate()
+
+    def _on_action(self, prefix: str) -> None:
+        """An action shortcut primes the search bar for the real pipeline."""
+        self.navigate("home")
+        self._search.setText(prefix)
+        self._search.setFocus()
 
     def _on_command(self, key: str) -> None:
         if key == "theme":
@@ -412,11 +474,8 @@ class AtlasWindow(GlassWindow):
     async def _load_home(self) -> None:
         assert self._home_data is not None
         try:
-            # Fast productivity data first so the cards appear immediately...
+            # Today's schedule from the real local calendar (fast; no ChromaDB).
             self.home.populate(await self._home_data.snapshot())
-            # ...then fill in the long-term memory count (a cold ChromaDB open
-            # can take a second; it must not hold up the rest of the dashboard).
-            self.home.set_memory_count(await self._home_data.memory_count())
         except Exception:
             logger.opt(exception=True).error("Home dashboard failed to load")
 
@@ -427,17 +486,22 @@ class AtlasWindow(GlassWindow):
     # -- pipeline-facing delegation ------------------------------------------
 
     def add_user(self, text: str) -> None:
-        self.home.chat.add_user(text)
+        self.home.add_user(text)
 
     def add_assistant(self, text: str) -> None:
-        self.home.chat.add_assistant(text)
+        self.home.add_assistant(text)
 
     def set_route(self, agent: str, reason: str) -> None:
-        self.home.chat.set_route(agent, reason)
+        self.home.set_route(agent, reason)
 
     def set_voice_state(self, state: str) -> None:
         self.home.set_voice_state(state)
         self._mic.set_state(state)
+
+    def set_focus_status(self, text: str) -> None:
+        """Route live Pomodoro status to both the Focus page and the hero card."""
+        self.focus.set_status(text)
+        self.home.set_focus_status(text)
 
     def set_amplitude(self, level: float) -> None:
         """Feed live TTS amplitude to the orb's speaking ring (0..1)."""
