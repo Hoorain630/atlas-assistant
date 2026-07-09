@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter, QRadialGradient
+from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -84,23 +84,14 @@ def paint_atmosphere(painter: QPainter, rect: QRectF) -> None:
         gradient.setColorAt(0.0, QColor(0x1B, 0x1A, 0x24))
         gradient.setColorAt(0.55, QColor(0x24, 0x20, 0x2E))
         gradient.setColorAt(1.0, QColor(0x17, 0x16, 0x1F))
-        bloom = QColor(0xEB, 0xC1, 0xC6, 60)
     else:
         gradient.setColorAt(0.0, QColor(0xE9, 0xE4, 0xEF))   # soft lavender sky
         gradient.setColorAt(0.42, QColor(0xF2, 0xE4, 0xE6))  # pink haze
         gradient.setColorAt(0.58, QColor(0xF9, 0xF1, 0xEE))  # bright horizon
         gradient.setColorAt(1.0, QColor(0xEC, 0xE8, 0xEE))   # cool water
-        bloom = QColor(255, 250, 252, 170)
     painter.fillRect(rect, gradient)
-
-    # Soft bloom behind where the orb sits (biased right of the sidebar).
-    center_x = rect.left() + rect.width() * 0.56
-    center_y = rect.top() + rect.height() * 0.44
-    radius = max(rect.width(), rect.height()) * 0.5
-    radial = QRadialGradient(center_x, center_y, radius)
-    radial.setColorAt(0.0, bloom)
-    radial.setColorAt(1.0, QColor(bloom.red(), bloom.green(), bloom.blue(), 0))
-    painter.fillRect(rect, radial)
+    # No separate bloom: the orb itself is the focal glow, so a second radial
+    # here would read as a duplicate/offset glow behind it.
 
 
 class ActionShortcuts(QWidget):

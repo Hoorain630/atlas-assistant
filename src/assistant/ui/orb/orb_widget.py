@@ -50,6 +50,8 @@ class OrbWidget(QWidget):
     ) -> None:
         super().__init__(parent)
         self.setMinimumSize(diameter, diameter)
+        # Transparent so only the orb glow paints - no opaque square behind it.
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self._controller = CrossfadeController()
         self._envelope = AmplitudeEnvelope()
         self._phase = 0.0

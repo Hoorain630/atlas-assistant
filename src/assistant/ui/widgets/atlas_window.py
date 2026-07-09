@@ -47,6 +47,7 @@ from assistant.ui.widgets.titlebar import TitleBar, WindowControls
 from assistant.ui.widgets.visualizer import MicIndicator
 
 WINDOW_SIZE = (940, 640)
+_CARD_ZONE = 234  # right-edge width reserved for the floating Focus/Today cards
 
 
 def _clear(layout: QLayout) -> None:
@@ -65,12 +66,15 @@ class HomePage(QWidget):
 
     def __init__(self) -> None:
         super().__init__()
+        # Reserve the right edge for the floating Focus/Today cards so the hero
+        # column (greeting, orb, shortcuts) centers clear of them - no overlap.
         root = QVBoxLayout(self)
-        root.setContentsMargins(24, 12, 24, 16)
+        root.setContentsMargins(28, 12, _CARD_ZONE, 16)
         root.setSpacing(8)
         root.addStretch(2)
 
-        self._greeting = QLabel(hero.greeting_text())
+        self._name = hero.display_name()
+        self._greeting = QLabel(hero.greeting_text(name=self._name))
         self._greeting.setObjectName("hero-greeting")
         self._greeting.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         subtitle = QLabel("What shall we create today?")
@@ -111,7 +115,11 @@ class HomePage(QWidget):
     # -- state ---------------------------------------------------------------
 
     def refresh_greeting(self) -> None:
-        self._greeting.setText(hero.greeting_text())
+        self._greeting.setText(hero.greeting_text(name=self._name))
+
+    def set_display_name(self, name: str) -> None:
+        self._name = name.strip() or hero.display_name()
+        self.refresh_greeting()
 
     def set_voice_state(self, state: str) -> None:
         self.orb.set_voice_state(state)
@@ -502,6 +510,10 @@ class AtlasWindow(GlassWindow):
         """Route live Pomodoro status to both the Focus page and the hero card."""
         self.focus.set_status(text)
         self.home.set_focus_status(text)
+
+    def set_display_name(self, name: str) -> None:
+        """Set the greeting name from the real user config (user.display_name)."""
+        self.home.set_display_name(name)
 
     def set_amplitude(self, level: float) -> None:
         """Feed live TTS amplitude to the orb's speaking ring (0..1)."""

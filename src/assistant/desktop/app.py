@@ -52,6 +52,7 @@ async def _amain(*, profile: str | None, debug: bool | None, provider: str | Non
     bridge = UiBridge(container.bus, pipeline)
 
     window = AtlasWindow(HomeData(container), AdminData(container))
+    window.set_display_name(container.settings.user.display_name)  # real config name
     bubble = AssistantBubble()
 
     bridge.userMessage.connect(window.add_user)

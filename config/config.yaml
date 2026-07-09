@@ -21,7 +21,7 @@ defaults:
     rotation: 10 MB
     retention: 14 days
   user:
-    display_name: Hoorain
+    display_name: Hoor
     locale: en-US
   plugins:
     enabled: true

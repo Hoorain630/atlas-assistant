@@ -8,6 +8,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
+from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QLabel, QPushButton  # noqa: E402
 
 from assistant.ui import theme  # noqa: E402
@@ -116,3 +117,24 @@ def test_atlas_window_hero_wiring(qtbot) -> None:
 
     # Focus status reaches the hero card without raising.
     window.set_focus_status("Break · cycle 2/4")
+
+
+def test_display_name_is_configurable(qtbot) -> None:
+    window = AtlasWindow(None, None)
+    qtbot.addWidget(window)
+    window.set_display_name("Hoor")
+    assert window.home._greeting.text().endswith("Hoor.")
+    window.set_display_name("  ")  # blank falls back, never empty
+    assert window.home._greeting.text().rstrip(".").split()[-1] != ""
+
+
+def test_greeting_does_not_overlap_the_side_cards(qtbot) -> None:
+    window = AtlasWindow(None, None)
+    window.resize(940, 640)
+    qtbot.addWidget(window)
+    window.show()
+    window.navigate("home")
+    home = window.home
+    greeting_right = home._greeting.x() + home._greeting.width()
+    assert greeting_right <= home.focus_card.x()  # clear of the floating card
+    assert home.orb.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground) is True
