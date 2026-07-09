@@ -12,7 +12,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import assistant.voice.aec as aec_mod
+pytest.importorskip("aec_audio_processing")  # real AEC backend (voice-streaming extra)
+
+import assistant.voice.aec as aec_mod  # noqa: E402
 from assistant.voice.aec import EchoCanceller, ReferenceTap
 from assistant.voice.errors import VoiceError
 

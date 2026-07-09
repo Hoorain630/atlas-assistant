@@ -6,8 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from assistant.automation.errors import AutomationError
-from assistant.vision.pdf import extract_pdf_text
+pytest.importorskip("pypdf")  # PDF text extraction backend (vision extra)
+
+from assistant.automation.errors import AutomationError  # noqa: E402
+from assistant.vision.pdf import extract_pdf_text  # noqa: E402
 
 
 def _make_pdf(text: str) -> bytes:

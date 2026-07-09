@@ -86,7 +86,7 @@ class GeminiAdapter:
         try:
             response = await self._client.aio.models.generate_content(
                 model=self.model,
-                contents=contents,  # type: ignore[arg-type]  # list invariance vs SDK union
+                contents=contents,
                 config=config,
             )
         except (genai_errors.APIError, httpx.HTTPError) as exc:
@@ -108,7 +108,7 @@ class GeminiAdapter:
         try:
             stream = await self._client.aio.models.generate_content_stream(
                 model=self.model,
-                contents=contents,  # type: ignore[arg-type]  # list invariance vs SDK union
+                contents=contents,
                 config=config,
             )
             async for chunk in stream:
