@@ -14,7 +14,10 @@ poetry run pytest              # tests
 poetry run ruff check .        # lint
 poetry run ruff format .       # format
 poetry run mypy                # strict type check (src/assistant)
+python scripts/check_deps.py   # pre-flight: Python 3.13, ffmpeg, git, venv (--strict fails on warns)
 ```
+
+**Packaging / distribution** (see `README.md`): `scripts/install.ps1` is the one-shot installer (venv + extras + API-key prompt + smoke test). `requirements.txt` (pinned core) and `requirements-full.txt` (pinned all-extras) are exported from the lock for non-Poetry users — regenerate after dep changes with `poetry lock` + `poetry export -f requirements.txt -o requirements.txt --without-hashes` (and `--all-extras` for the full file; needs `poetry-plugin-export`). Dep constraints use standard PEP 508; license is `LicenseRef-Proprietary` + the `Private :: Do Not Upload` classifier.
 
 ## Layout (authoritative)
 
