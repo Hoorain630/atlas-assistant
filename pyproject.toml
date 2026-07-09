@@ -76,6 +76,11 @@ web = [
     "playwright (>=1.40,<2.0)",     # browser automation (needs 'playwright install chromium')
 ]
 
+# Spotify integration: official Web API over HTTPS (OAuth via secret store).
+spotify = [
+    "httpx (>=0.27,<1.0)",
+]
+
 [project.scripts]
 assistant = "assistant.__main__:main"
 

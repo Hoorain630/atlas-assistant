@@ -211,6 +211,23 @@ class VisionSettings(BaseModel):
     """Cap on pages read by PDF text extraction."""
 
 
+class SpotifySettings(BaseModel):
+    """Spotify integration. Secrets (client id/secret + OAuth refresh token)
+    live in the encrypted secret store under these env-var names, never here."""
+
+    redirect_uri: str = "http://127.0.0.1:8765/callback"
+    market: str = "US"
+    client_id_env: str = "SPOTIFY_CLIENT_ID"
+    client_secret_env: str = "SPOTIFY_CLIENT_SECRET"
+    refresh_token_env: str = "SPOTIFY_REFRESH_TOKEN"
+
+
+class IntegrationsSettings(BaseModel):
+    """The ``integrations`` configuration section (third-party services)."""
+
+    spotify: SpotifySettings = Field(default_factory=SpotifySettings)
+
+
 class WebSettings(BaseModel):
     """The ``web`` configuration section (search, downloads, browser, research)."""
 
@@ -340,6 +357,7 @@ class AppSettings(BaseSettings):
     vision: VisionSettings = Field(default_factory=VisionSettings)
     voice: VoiceSettings = Field(default_factory=VoiceSettings)
     web: WebSettings = Field(default_factory=WebSettings)
+    integrations: IntegrationsSettings = Field(default_factory=IntegrationsSettings)
 
     @classmethod
     def settings_customise_sources(

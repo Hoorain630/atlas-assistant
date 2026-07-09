@@ -139,6 +139,8 @@ async def test_container_boots_and_delivers_app_started(
         "translate", "writing_assistant", "summarize", "email_draft", "meeting_notes",
     }
     assert productivity_plugins <= set(container.plugins.names)
+    # Integration package discovered from plugins/spotify/, not plugins/builtin/.
+    assert "spotify" in container.plugins.names
 
     await container.aclose()
     assert container.bus.closed

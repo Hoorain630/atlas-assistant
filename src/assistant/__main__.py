@@ -73,6 +73,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         elif args.command == "mic-test":
             asyncio.run(_run_mic_test(profile=args.profile, debug=args.debug, seconds=args.seconds))
+        elif args.command == "spotify-login":
+            return _run_spotify_login(profile=args.profile)
         elif args.command == "secrets":
             return _run_secrets(args)
         else:
@@ -163,6 +165,11 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
     )
     mic_test.add_argument(
         "--seconds", type=float, default=5.0, help="recording length in seconds (default: 5)"
+    )
+
+    subcommands.add_parser(
+        "spotify-login", parents=[common],
+        help="one-time Spotify OAuth login (stores a refresh token in the secret store)",
     )
 
     secrets = subcommands.add_parser(
@@ -285,6 +292,20 @@ def _run_desktop(*, profile: str | None, debug: bool | None, provider: str | Non
         )
         raise SystemExit(2) from exc
     run_desktop(profile=profile, debug=debug, provider=provider)
+
+
+def _run_spotify_login(*, profile: str | None) -> int:
+    """Run the one-time Spotify OAuth loopback flow."""
+    from assistant.core.config import load_settings
+    from assistant.plugins.spotify.login import run_login
+    from assistant.security.secrets import configure_default_store, create_secret_store
+
+    settings = load_settings(profile=profile)
+    store = create_secret_store(
+        backend=settings.security.secrets_backend, directory=settings.data_dir / "secrets"
+    )
+    configure_default_store(store)  # so resolve_api_key() sees stored credentials
+    return run_login(settings.integrations.spotify, store)
 
 
 def _run_secrets(args: argparse.Namespace) -> int:

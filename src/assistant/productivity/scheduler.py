@@ -36,14 +36,25 @@ class Scheduler:
         self._bus = bus
         self._repo = repo
         self._tasks: dict[int, asyncio.Task[None]] = {}
+        self._load_task: asyncio.Task[None] | None = None
         self._loaded = False
+
+    def begin_loading(self) -> None:
+        """Kick off loading persisted events in the background (once)."""
+        if self._load_task is None:
+            self._load_task = asyncio.ensure_future(self.load_pending())
 
     async def load_pending(self) -> None:
         """Arm all active persisted events (idempotent)."""
         if self._loaded:
             return
         self._loaded = True
-        for event in await self._repo.active():
+        try:
+            events = await self._repo.active()
+        except Exception:  # e.g. DB closed during a fast startup->shutdown
+            logger.opt(exception=True).debug("Scheduler load_pending skipped")
+            return
+        for event in events:
             self._arm(event)
 
     async def add(
@@ -90,10 +101,13 @@ class Scheduler:
             logger.opt(exception=True).error("Scheduled event {} failed to fire", event.label)
 
     async def aclose(self) -> None:
-        tasks, self._tasks = dict(self._tasks), {}
-        for task in tasks.values():
+        tasks = list(self._tasks.values())
+        if self._load_task is not None:
+            tasks.append(self._load_task)
+        self._tasks, self._load_task = {}, None
+        for task in tasks:
             task.cancel()
-        for task in tasks.values():
+        for task in tasks:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
 
@@ -106,7 +120,7 @@ def get_scheduler(bus: EventBus, db: Database) -> Scheduler:
     global _scheduler
     if _scheduler is None:
         _scheduler = Scheduler(bus, ScheduledRepository(db))
-        asyncio.ensure_future(_scheduler.load_pending())
+        _scheduler.begin_loading()
     return _scheduler
 
 
