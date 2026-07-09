@@ -134,6 +134,11 @@ async def test_container_boots_and_delivers_app_started(
         "web_search", "wikipedia", "weather", "finance", "youtube", "download", "browser"
     }
     assert web_plugins <= set(container.plugins.names)
+    productivity_plugins = {
+        "calendar", "todo", "reminders", "alarms", "pomodoro", "clipboard_history",
+        "translate", "writing_assistant", "summarize", "email_draft", "meeting_notes",
+    }
+    assert productivity_plugins <= set(container.plugins.names)
 
     await container.aclose()
     assert container.bus.closed

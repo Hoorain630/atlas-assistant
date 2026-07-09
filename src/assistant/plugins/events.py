@@ -53,3 +53,21 @@ class TimerFired(Event):
 
     label: str
     seconds: float
+
+
+@dataclass(frozen=True, kw_only=True)
+class ScheduledFired(Event):
+    """A reminder or alarm reached its due time."""
+
+    kind: str  # "reminder" | "alarm"
+    label: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class PomodoroPhaseChanged(Event):
+    """A Pomodoro session entered a new phase."""
+
+    phase: str  # "work" | "break" | "done"
+    cycle: int
+    total_cycles: int
+    minutes: float

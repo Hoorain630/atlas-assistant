@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from pathlib import Path
 from typing import TypeVar
 
@@ -12,9 +12,37 @@ from assistant.core.bus import EventBus
 from assistant.core.config import AppSettings
 from assistant.database.engine import Database
 from assistant.llm.router import ModelRouter
+from assistant.llm.types import ChatMessage, ChatResult, ToolSpec, Usage
 from assistant.plugins.api import PluginServices
 
 T = TypeVar("T")
+
+
+class FakeRouter:
+    """Records the messages it's asked to generate from; returns a canned reply."""
+
+    def __init__(self, reply: str = "generated text") -> None:
+        self.reply = reply
+        self.system = ""
+        self.user = ""
+
+    async def generate(
+        self,
+        messages: Sequence[ChatMessage],
+        *,
+        provider: str | None = None,
+        tools: Sequence[ToolSpec] = (),
+        max_tokens: int | None = None,
+    ) -> ChatResult:
+        self.system = messages[0].content
+        self.user = messages[-1].content
+        return ChatResult(
+            message=ChatMessage.assistant(self.reply),
+            model="fake",
+            provider="fake",
+            finish_reason="stop",
+            usage=Usage(),
+        )
 
 
 class InlineRunner:

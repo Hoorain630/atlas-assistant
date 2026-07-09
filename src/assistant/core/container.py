@@ -35,6 +35,7 @@ from assistant.memory.long_term import LongTermMemory
 from assistant.plugins.api import PluginServices
 from assistant.plugins.loader import load_builtin_plugins
 from assistant.plugins.registry import PluginRegistry
+from assistant.productivity.scheduler import shutdown_scheduler
 from assistant.security.audit import AuditLog
 from assistant.security.policy import PermissionPolicy
 from assistant.security.secrets import (
@@ -187,6 +188,7 @@ class Container:
             return
         self._closed = True
         await self.plugins.aclose()  # stops any in-progress screen recording
+        await shutdown_scheduler()  # stops the reminders/alarms scheduler
         shutdown_system_executor()  # stops the dedicated STA automation thread
         await self.llm.aclose()
         if self.long_term is not None:
