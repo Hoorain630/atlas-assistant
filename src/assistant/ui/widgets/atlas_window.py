@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 from assistant.desktop.admin_data import AdminData
 from assistant.desktop.home_data import HomeData, HomeSnapshot
 from assistant.ui import theme
+from assistant.ui.orb.orb_widget import OrbWidget
 from assistant.ui.widgets import cards
 from assistant.ui.widgets.admin import (
     DashboardScreen,
@@ -42,7 +43,7 @@ from assistant.ui.widgets.glass import GlassWindow
 from assistant.ui.widgets.notifications import NotificationCenter
 from assistant.ui.widgets.sidebar import Sidebar
 from assistant.ui.widgets.titlebar import TitleBar, WindowControls
-from assistant.ui.widgets.visualizer import MicIndicator, VoiceVisualizer
+from assistant.ui.widgets.visualizer import MicIndicator
 
 WINDOW_SIZE = (940, 640)
 
@@ -73,8 +74,11 @@ class HomePage(QWidget):
 
         self.chat = ChatView(show_composer=False)
         root.addWidget(self.chat, 1)
-        self.visualizer = VoiceVisualizer()
-        root.addWidget(self.visualizer)
+        self.orb = OrbWidget(diameter=132)
+        root.addWidget(self.orb, 0, Qt.AlignmentFlag.AlignHCenter)
+
+    def set_voice_state(self, state: str) -> None:
+        self.orb.set_voice_state(state)
 
     def populate(self, snap: HomeSnapshot) -> None:
         _clear(self._grid)
@@ -412,8 +416,12 @@ class AtlasWindow(GlassWindow):
         self.home.chat.set_route(agent, reason)
 
     def set_voice_state(self, state: str) -> None:
-        self.home.visualizer.set_state(state)
+        self.home.set_voice_state(state)
         self._mic.set_state(state)
+
+    def set_amplitude(self, level: float) -> None:
+        """Feed live TTS amplitude to the orb's speaking ring (0..1)."""
+        self.home.orb.set_amplitude(level)
 
     def notify(self, title: str, body: str = "") -> None:
         self._notifications.add(title, body)
