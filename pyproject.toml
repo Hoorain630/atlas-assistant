@@ -81,6 +81,12 @@ spotify = [
     "httpx (>=0.27,<1.0)",
 ]
 
+# Google Calendar integration: official Calendar API v3 over HTTPS (OAuth via
+# secret store). Uses the REST API directly, not google-api-python-client.
+google-calendar = [
+    "httpx (>=0.27,<1.0)",
+]
+
 [project.scripts]
 assistant = "assistant.__main__:main"
 

@@ -75,6 +75,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             asyncio.run(_run_mic_test(profile=args.profile, debug=args.debug, seconds=args.seconds))
         elif args.command == "spotify-login":
             return _run_spotify_login(profile=args.profile)
+        elif args.command == "gcal-login":
+            return _run_gcal_login(profile=args.profile)
         elif args.command == "secrets":
             return _run_secrets(args)
         else:
@@ -170,6 +172,10 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
     subcommands.add_parser(
         "spotify-login", parents=[common],
         help="one-time Spotify OAuth login (stores a refresh token in the secret store)",
+    )
+    subcommands.add_parser(
+        "gcal-login", parents=[common],
+        help="one-time Google Calendar OAuth login (stores a refresh token in the secret store)",
     )
 
     secrets = subcommands.add_parser(
@@ -306,6 +312,20 @@ def _run_spotify_login(*, profile: str | None) -> int:
     )
     configure_default_store(store)  # so resolve_api_key() sees stored credentials
     return run_login(settings.integrations.spotify, store)
+
+
+def _run_gcal_login(*, profile: str | None) -> int:
+    """Run the one-time Google Calendar OAuth loopback flow."""
+    from assistant.core.config import load_settings
+    from assistant.plugins.google_calendar.login import run_login
+    from assistant.security.secrets import configure_default_store, create_secret_store
+
+    settings = load_settings(profile=profile)
+    store = create_secret_store(
+        backend=settings.security.secrets_backend, directory=settings.data_dir / "secrets"
+    )
+    configure_default_store(store)
+    return run_login(settings.integrations.google_calendar, store)
 
 
 def _run_secrets(args: argparse.Namespace) -> int:

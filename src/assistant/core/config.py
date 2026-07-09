@@ -222,10 +222,24 @@ class SpotifySettings(BaseModel):
     refresh_token_env: str = "SPOTIFY_REFRESH_TOKEN"
 
 
+class GoogleCalendarSettings(BaseModel):
+    """Google Calendar integration. Secrets (OAuth client id/secret + refresh
+    token) live in the encrypted secret store under these env-var names."""
+
+    redirect_uri: str = "http://127.0.0.1:8766/callback"
+    calendar_id: str = "primary"
+    max_results: int = 10
+    timezone: str = ""  # empty -> the machine's local timezone
+    client_id_env: str = "GOOGLE_CLIENT_ID"
+    client_secret_env: str = "GOOGLE_CLIENT_SECRET"
+    refresh_token_env: str = "GOOGLE_CALENDAR_REFRESH_TOKEN"
+
+
 class IntegrationsSettings(BaseModel):
     """The ``integrations`` configuration section (third-party services)."""
 
     spotify: SpotifySettings = Field(default_factory=SpotifySettings)
+    google_calendar: GoogleCalendarSettings = Field(default_factory=GoogleCalendarSettings)
 
 
 class WebSettings(BaseModel):
