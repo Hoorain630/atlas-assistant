@@ -163,6 +163,13 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **Thin LLM plugins** (`_llm_base.LlmPlugin`, well-built prompts over `services.llm`): `translate`, `writing_assistant`, `summarize`, `email_draft`, `meeting_notes`.
 - Each plugin has its own test file; plus `productivity/` domain tests (store, scheduler, timeparse). Shared `FakeRouter` in `tests/plugins/conftest.py`.
 
+## Integrations (`plugins/<service>/`)
+
+- **Loader now discovers integration packages** directly under `plugins/` (not just `plugins/builtin/*.py`): any subpackage of `assistant.plugins` (except `builtin`) whose `__init__` re-exports `create_plugin` is auto-registered. Same `Plugin` protocol.
+- **Spotify** (`plugins/spotify/`, official Spotify **Web API** over httpx — no SDK): actions `play`/`pause`/`next`/`play_track` (search-and-play). Permissions `network` + `spotify` tag; safe-tier. `SpotifyError` maps statuses → **premium_required (403)**, **no_device (404)**, not_found, network.
+  - **Auth = OAuth 2.0 Auth-Code** (`auth.py`, scopes `user-modify-playback-state`, `user-read-playback-state`). **`assistant spotify-login`** (`login.py`) runs a one-shot loopback flow → stores the **refresh token in Phase-6 secret storage**; client refreshes the access token + retries once on 401. Creds/refresh resolve via `resolve_api_key`. Not connected → clear "run spotify-login" message.
+  - **Requires Spotify Premium + an active device** (playback endpoints 403/404 otherwise) and a user-registered OAuth app. Config `integrations.spotify` (redirect_uri, market, secret key names); `spotify` extra (httpx). Tests mock the API (no network).
+
 ## Agent layer (`agents/`)
 
 - Event-driven multi-agent pipeline; **agents talk ONLY over the Phase-1 bus — no agent imports another agent** (they may import shared capabilities: router, registry, long_term). Composition root is `pipeline.build_pipeline(container, provider)`.
@@ -202,4 +209,5 @@ Top-level: `config/` (YAML), `tests/`, `docs/`, `assets/`; runtime-only `data/`,
 - **Phase 14 admin screens (done)**: Settings/Plugins/Memory/Logs/Dashboard in a tabbed AdminWindow (gear button), backed by `AdminData`; API keys → encrypted secret store, config edits via comment-preserving ruamel. Offscreen-render + real-container reads verified. Default LLM provider fixed to groq (no anthropic key) + Execution agent degrades gracefully on flaky tool-calling.
 - **Phase 15 web plugins (done)**: search/news/wiki, weather, stocks/crypto, YouTube, downloads (confirm-gated outside the downloads folder), Playwright browser automation, and research mode (cited synthesis) wired into the Research agent. All keyless; live-verified against real services.
 - **Phase 16 productivity plugins (done)**: calendar (local-first + Google hook noted), todo, reminders, alarms, pomodoro, clipboard history, and thin LLM tools (translate/writing/summarize/email/meeting-notes); all DB-persisted where relevant. Live-verified.
+- **Phase 17 Spotify integration (done)**: playback plugin (play/pause/next/search-and-play) over the official Web API; OAuth via `assistant spotify-login` with the refresh token in secret storage; loader extended to discover `plugins/<service>/` packages. Requires Premium + active device.
 - **Next**: GUI confirmation dialog (last desktop piece); Google Calendar integration; agent short-term context/memory continuity; vision follow-up (icon/chart detection); voice custom wake models + token→TTS streaming.
