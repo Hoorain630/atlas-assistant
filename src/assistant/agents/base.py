@@ -19,6 +19,19 @@ from loguru import logger
 from assistant.agents.events import TaskCompleted, TaskDispatched
 from assistant.core.bus import EventBus, Subscription
 from assistant.core.events import Event
+from assistant.llm.errors import ProviderError
+
+
+def _friendly_provider_failure(exc: ProviderError) -> str:
+    """A short, speakable line for a model-provider failure."""
+    if exc.status_code == 429:
+        return (
+            "I've hit my request limit with the language-model provider. "
+            "Give me a few minutes and ask again."
+        )
+    if exc.retryable:
+        return "I couldn't reach the language model just now - please try that again."
+    return "The language-model request failed - check the provider settings and logs."
 
 
 def new_id() -> str:
@@ -95,6 +108,13 @@ class SpecialistAgent(Agent):
         try:
             output = await self.handle(event.instruction, dict(event.context), event.turn_id)
             ok = True
+        except ProviderError as exc:
+            # The user hears/reads this text - a raw provider blob (giant JSON
+            # rate-limit payloads etc.) is useless spoken aloud. Full detail
+            # is in the log.
+            logger.opt(exception=True).error("Agent '{}' provider failure", self.name)
+            output = _friendly_provider_failure(exc)
+            ok = False
         except Exception as exc:
             logger.opt(exception=True).error("Agent '{}' failed on a task", self.name)
             output = f"[{self.name}] error: {exc}"

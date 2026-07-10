@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol
 
 from loguru import logger
@@ -50,12 +51,28 @@ class PipelineResponder:
 
 
 class DesktopVoice:
-    """Owns the background voice task; ``aclose()`` shuts it down cleanly."""
+    """Owns the background voice task; ``aclose()`` shuts it down cleanly.
 
-    def __init__(self, loop: Any, listener: Any, wake_words: tuple[str, ...]) -> None:
+    Turn errors are isolated: one failed turn (a TTS hiccup, a rate-limited
+    provider) must never kill voice for the rest of the session. After several
+    consecutive failures we notify once and back off, but keep listening.
+    """
+
+    _FAILURE_NOTIFY_AFTER = 3
+    _FAILURE_BACKOFF_SECONDS = 15.0
+
+    def __init__(
+        self,
+        loop: Any,
+        listener: Any,
+        wake_words: tuple[str, ...],
+        *,
+        on_trouble: Callable[[str], None] | None = None,
+    ) -> None:
         self._loop = loop
         self._listener = listener
         self.wake_words = wake_words
+        self._on_trouble = on_trouble
         self._task: asyncio.Task[None] | None = None
 
     def start(self) -> None:
@@ -63,13 +80,26 @@ class DesktopVoice:
             self._task = asyncio.ensure_future(self._run_forever())
 
     async def _run_forever(self) -> None:
-        try:
-            while True:
+        failures = 0
+        while True:
+            try:
                 await self._loop.process_once()
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            logger.opt(exception=True).error("Desktop voice loop stopped unexpectedly")
+                failures = 0
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                failures += 1
+                logger.opt(exception=True).error(
+                    "Voice turn failed ({} consecutive); continuing to listen", failures
+                )
+                if failures == self._FAILURE_NOTIFY_AFTER and self._on_trouble is not None:
+                    with contextlib.suppress(Exception):
+                        self._on_trouble(
+                            "Several voice turns failed in a row - see the logs. "
+                            "Still listening; typing works as usual."
+                        )
+                if failures >= self._FAILURE_NOTIFY_AFTER:
+                    await asyncio.sleep(self._FAILURE_BACKOFF_SECONDS)
 
     async def aclose(self) -> None:
         if self._task is not None:
@@ -156,7 +186,12 @@ async def _build(
         partial_sink=lambda _t: None,
         bus=container.bus,         # voice states drive the orb via the bridge
     )
-    runner = DesktopVoice(loop, listener, tuple(active_words))
+    runner = DesktopVoice(
+        loop,
+        listener,
+        tuple(active_words),
+        on_trouble=lambda body: bridge.notification.emit("Voice trouble", body),
+    )
     runner.start()
     logger.info("Desktop voice ready (say {})", " / ".join(active_words))
     return runner

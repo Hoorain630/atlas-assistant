@@ -149,3 +149,41 @@ async def test_desktop_voice_runs_turns_and_closes() -> None:
 async def test_aclose_before_start_is_safe() -> None:
     voice = DesktopVoice(FakeLoop(), FakeListener(), ("jarvis",))
     await voice.aclose()  # no task yet - must not raise
+
+
+class FlakyLoop:
+    """Fails some turns - the runner must survive and keep listening."""
+
+    def __init__(self, fail_first: int) -> None:
+        self.turns = 0
+        self._fail_first = fail_first
+
+    async def process_once(self) -> None:
+        self.turns += 1
+        await asyncio.sleep(0.005)
+        if self.turns <= self._fail_first:
+            raise RuntimeError("TTS hiccup")
+
+
+async def test_one_failed_turn_does_not_kill_voice() -> None:
+    loop = FlakyLoop(fail_first=1)
+    voice = DesktopVoice(loop, FakeListener(), ("jarvis",))
+    voice.start()
+    await asyncio.sleep(0.08)
+    await voice.aclose()
+    assert loop.turns >= 3  # kept looping after the failure
+
+
+async def test_repeated_failures_notify_once_and_back_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(DesktopVoice, "_FAILURE_BACKOFF_SECONDS", 0.02)
+    troubles: list[str] = []
+    loop = FlakyLoop(fail_first=10_000)  # never recovers
+    voice = DesktopVoice(loop, FakeListener(), ("jarvis",), on_trouble=troubles.append)
+    voice.start()
+    await asyncio.sleep(0.25)
+    await voice.aclose()
+    assert len(troubles) == 1               # notified exactly once
+    assert "voice turns failed" in troubles[0].lower()
+    assert loop.turns >= 4                  # still trying (backed off, not dead)
