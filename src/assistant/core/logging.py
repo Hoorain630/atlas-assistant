@@ -83,8 +83,13 @@ def configure_logging(settings: AppSettings, *, console_level: str | None = None
         enqueue=True,
     )
 
-    # Route stdlib logging (and thus most third-party libraries) through Loguru.
-    logging.basicConfig(handlers=[InterceptHandler()], level=0, force=True)
+    # Route stdlib logging (and thus most third-party libraries) through
+    # Loguru. Below-INFO third-party records are firehose noise (RealtimeSTT's
+    # pipe reader alone emits thousands of DEBUG lines per minute - 100+ MB of
+    # logs a day); our own code logs via Loguru directly, so this floor never
+    # hides app DEBUG. Debug builds keep everything.
+    stdlib_floor = logging.DEBUG if settings.debug else logging.INFO
+    logging.basicConfig(handlers=[InterceptHandler()], level=stdlib_floor, force=True)
 
 
 def install_crash_handlers() -> None:

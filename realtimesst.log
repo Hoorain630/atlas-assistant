@@ -529,3 +529,173 @@ RealtimeSTT.core.silero_vad.SileroVadError: Could not find silero_vad.onnx in th
 2026-07-10 21:14:01.063 - RealTimeSTT: realtimestt - WARNING - Audio queue size exceeds latency limit. Current size: 103. Discarding old audio chunks.
 2026-07-10 21:14:01.192 - RealTimeSTT: realtimestt - WARNING - Audio queue size exceeds latency limit. Current size: 101. Discarding old audio chunks.
 2026-07-10 21:14:01.305 - RealTimeSTT: realtimestt - WARNING - Audio queue size exceeds latency limit. Current size: 102. Discarding old audio chunks.
+2026-07-10 22:39:04.542 - RealTimeSTT: realtimestt - INFO - Starting RealTimeSTT
+2026-07-10 22:39:04.571 - RealTimeSTT: realtimestt - INFO - Initializing audio recording (creating pyAudio input stream, sample rate: 16000 buffer size: 512
+2026-07-10 22:39:04.582 - RealTimeSTT: realtimestt - INFO - Initializing faster_whisper realtime transcription model tiny, default device: cpu, compute type: int8, device index: 0, download root: None
+2026-07-10 22:39:07.590 - RealTimeSTT: realtimestt - DEBUG - faster_whisper realtime speech to text transcription model initialized successfully
+2026-07-10 22:39:09.013 - RealTimeSTT: realtimestt - INFO - Successfully loaded openwakeword model: alexa
+2026-07-10 22:39:09.013 - RealTimeSTT: realtimestt - INFO - Successfully loaded openwakeword model: hey_mycroft
+2026-07-10 22:39:09.013 - RealTimeSTT: realtimestt - INFO - Successfully loaded openwakeword model: hey_jarvis
+2026-07-10 22:39:09.013 - RealTimeSTT: realtimestt - INFO - Successfully loaded openwakeword model: hey_rhasspy
+2026-07-10 22:39:09.013 - RealTimeSTT: realtimestt - INFO - Successfully loaded openwakeword model: timer
+2026-07-10 22:39:09.013 - RealTimeSTT: realtimestt - INFO - Successfully loaded openwakeword model: weather
+2026-07-10 22:39:09.013 - RealTimeSTT: realtimestt - DEBUG - Open wake word detection engine initialized successfully
+2026-07-10 22:39:09.013 - RealTimeSTT: realtimestt - INFO - Initializing WebRTC voice with Sensitivity 3
+2026-07-10 22:39:09.013 - RealTimeSTT: realtimestt - DEBUG - WebRTC VAD voice activity detection engine initialized successfully
+2026-07-10 22:39:09.082 - RealTimeSTT: realtimestt - DEBUG - Silero VAD voice activity detection engine initialized successfully with backend raw_onnx_ifless
+2026-07-10 22:39:09.089 - RealTimeSTT: realtimestt - DEBUG - Starting realtime worker
+2026-07-10 22:39:09.089 - RealTimeSTT: realtimestt - DEBUG - Waiting for main transcription model to start
+2026-07-10 22:39:09.107 - RealTimeSTT: realtimestt - DEBUG - Main transcription model ready
+2026-07-10 22:39:09.108 - RealTimeSTT: realtimestt - DEBUG - RealtimeSTT initialization completed successfully
+2026-07-10 22:39:09.112 - RealTimeSTT: realtimestt - INFO - Setting listen time
+2026-07-10 22:39:09.113 - RealTimeSTT: realtimestt - INFO - State changed from 'inactive' to 'listening'
+2026-07-10 22:39:09.113 - RealTimeSTT: realtimestt - DEBUG - Waiting for recording start
+2026-07-10 22:39:09.143 - RealTimeSTT: realtimestt - INFO - State changed from 'listening' to 'wakeword'
+2026-07-10 22:39:50.045 - RealTimeSTT: realtimestt - INFO - State changed from 'wakeword' to 'listening'
+2026-07-10 22:39:55.166 - RealTimeSTT: realtimestt - INFO - State changed from 'listening' to 'wakeword'
+2026-07-10 22:57:25.243 - RealTimeSTT: realtimestt - INFO - State changed from 'wakeword' to 'listening'
+2026-07-10 22:57:30.690 - RealTimeSTT: realtimestt - INFO - State changed from 'listening' to 'wakeword'
+2026-07-10 23:03:38.606 - RealTimeSTT: realtimestt - INFO - State changed from 'wakeword' to 'listening'
+2026-07-10 23:03:38.611 - RealTimeSTT: realtimestt - INFO - voice activity detected
+2026-07-10 23:03:38.611 - RealTimeSTT: realtimestt - INFO - recording started
+2026-07-10 23:03:38.611 - RealTimeSTT: realtimestt - INFO - State changed from 'listening' to 'recording'
+2026-07-10 23:03:38.611 - RealTimeSTT: realtimestt - DEBUG - Waiting for recording stop
+2026-07-10 23:03:38.801 - RealTimeSTT: realtimestt - DEBUG - Current realtime buffer size: 17408
+2026-07-10 23:03:39.613 - RealTimeSTT: realtimestt - DEBUG - Realtime text detected (timer): JR was what is
+2026-07-10 23:03:39.614 - RealTimeSTT: realtimestt - DEBUG - Current realtime buffer size: 28672
+2026-07-10 23:03:40.442 - RealTimeSTT: realtimestt - DEBUG - Realtime text detected (timer): RMS what is 2 plus 2?
+2026-07-10 23:03:40.443 - RealTimeSTT: realtimestt - DEBUG - Current realtime buffer size: 40960
+2026-07-10 23:03:41.354 - RealTimeSTT: realtimestt - DEBUG - Realtime text detected (timer): 3-4-6-2 plus 2-3
+2026-07-10 23:03:41.354 - RealTimeSTT: realtimestt - DEBUG - Current realtime buffer size: 54272
+2026-07-10 23:03:42.314 - RealTimeSTT: realtimestt - DEBUG - Realtime text detected (timer): Javascript 2 plus 2.
+2026-07-10 23:03:42.315 - RealTimeSTT: realtimestt - DEBUG - Current realtime buffer size: 68608
+2026-07-10 23:03:44.879 - RealTimeSTT: realtimestt - DEBUG - Realtime text detected (timer): 3-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-4-
+2026-07-10 23:03:45.135 - RealTimeSTT: realtimestt - INFO - recording stopped
+2026-07-10 23:03:45.144 - RealTimeSTT: realtimestt - DEBUG - No samples removed, final audio length: 111104
+2026-07-10 23:03:45.144 - RealTimeSTT: realtimestt - INFO - State changed from 'recording' to 'inactive'
+2026-07-10 23:03:45.145 - RealTimeSTT: realtimestt - INFO - State changed from 'inactive' to 'transcribing'
+2026-07-10 23:03:45.145 - RealTimeSTT: realtimestt - DEBUG - Adding transcription request, no early transcription started
+2026-07-10 23:03:45.154 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:45.261 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:45.371 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:45.485 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:45.593 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:45.704 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:45.814 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:45.924 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:46.035 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:46.143 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:46.253 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:46.368 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:46.371 - RealTimeSTT: realtimestt - INFO - voice activity detected
+2026-07-10 23:03:46.372 - RealTimeSTT: realtimestt - INFO - recording started
+2026-07-10 23:03:46.372 - RealTimeSTT: realtimestt - INFO - State changed from 'transcribing' to 'recording'
+2026-07-10 23:03:46.474 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:46.556 - RealTimeSTT: realtimestt - DEBUG - Current realtime buffer size: 16896
+2026-07-10 23:03:46.591 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:46.718 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:46.835 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:46.947 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:47.054 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:47.190 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:47.318 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:47.438 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:47.568 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:47.680 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:47.803 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:47.924 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:48.034 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:48.146 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:48.236 - RealTimeSTT: realtimestt - DEBUG - Model base completed transcription in 3.09 seconds
+2026-07-10 23:03:48.576 - RealTimeSTT: realtimestt - DEBUG - Realtime text detected (timer): My-
+2026-07-10 23:03:48.577 - RealTimeSTT: realtimestt - DEBUG - Current realtime buffer size: 38400
+2026-07-10 23:03:49.881 - RealTimeSTT: realtimestt - DEBUG - Realtime text detected (timer): Am I to funny names, bro?
+2026-07-10 23:03:49.882 - RealTimeSTT: realtimestt - DEBUG - Current realtime buffer size: 55808
+2026-07-10 23:03:51.277 - RealTimeSTT: realtimestt - DEBUG - Realtime text detected (timer): Am I to funny names, pal?
+2026-07-10 23:03:51.279 - RealTimeSTT: realtimestt - DEBUG - Current realtime buffer size: 73216
+2026-07-10 23:03:52.594 - RealTimeSTT: realtimestt - INFO - Setting listen time
+2026-07-10 23:03:52.595 - RealTimeSTT: realtimestt - DEBUG - Waiting for recording stop
+2026-07-10 23:03:52.630 - RealTimeSTT: realtimestt - DEBUG - Realtime text detected (timer): I'm going to find a name. So, let's take a guess.
+2026-07-10 23:03:52.632 - RealTimeSTT: realtimestt - DEBUG - Current realtime buffer size: 90624
+2026-07-10 23:03:54.070 - RealTimeSTT: realtimestt - INFO - recording stopped
+2026-07-10 23:03:54.094 - RealTimeSTT: realtimestt - DEBUG - No samples removed, final audio length: 107520
+2026-07-10 23:03:54.095 - RealTimeSTT: realtimestt - INFO - State changed from 'recording' to 'inactive'
+2026-07-10 23:03:54.096 - RealTimeSTT: realtimestt - INFO - State changed from 'inactive' to 'transcribing'
+2026-07-10 23:03:54.097 - RealTimeSTT: realtimestt - DEBUG - Adding transcription request, no early transcription started
+2026-07-10 23:03:54.105 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:54.210 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:54.316 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:54.422 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:54.527 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:54.637 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:54.743 - RealTimeSTT: realtimestt - DEBUG - Realtime text detected (timer): Am I to funny names, bro? So look at us, Tika guys. I'll have this.
+2026-07-10 23:03:54.744 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:54.851 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:54.955 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:55.060 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:55.165 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:55.269 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:55.372 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:55.473 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:55.576 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:55.680 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:55.785 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:55.888 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:55.992 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:56.095 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:56.198 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:56.306 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:56.411 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:56.515 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:56.620 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:56.725 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:56.831 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:56.938 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:57.042 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:57.150 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:03:57.254 - RealTimeSTT: realtimestt - INFO - State changed from 'transcribing' to 'inactive'
+2026-07-10 23:03:57.257 - RealTimeSTT: realtimestt - DEBUG - Model base completed transcription in 3.16 seconds
+2026-07-10 23:03:59.018 - RealTimeSTT: realtimestt - INFO - Setting listen time
+2026-07-10 23:03:59.018 - RealTimeSTT: realtimestt - INFO - State changed from 'inactive' to 'listening'
+2026-07-10 23:03:59.020 - RealTimeSTT: realtimestt - DEBUG - Waiting for recording start
+2026-07-10 23:04:01.078 - RealTimeSTT: realtimestt - INFO - voice activity detected
+2026-07-10 23:04:01.078 - RealTimeSTT: realtimestt - INFO - recording started
+2026-07-10 23:04:01.078 - RealTimeSTT: realtimestt - INFO - State changed from 'listening' to 'recording'
+2026-07-10 23:04:01.078 - RealTimeSTT: realtimestt - DEBUG - Waiting for recording stop
+2026-07-10 23:04:01.273 - RealTimeSTT: realtimestt - DEBUG - Current realtime buffer size: 16896
+2026-07-10 23:04:02.144 - RealTimeSTT: realtimestt - DEBUG - Realtime text detected (timer): ah
+2026-07-10 23:04:02.145 - RealTimeSTT: realtimestt - DEBUG - Current realtime buffer size: 30208
+2026-07-10 23:04:02.821 - RealTimeSTT: realtimestt - DEBUG - Current realtime buffer size: 40448
+2026-07-10 23:04:03.450 - RealTimeSTT: realtimestt - DEBUG - Current realtime buffer size: 50688
+2026-07-10 23:04:04.211 - RealTimeSTT: realtimestt - INFO - recording stopped
+2026-07-10 23:04:04.221 - RealTimeSTT: realtimestt - DEBUG - No samples removed, final audio length: 61440
+2026-07-10 23:04:04.222 - RealTimeSTT: realtimestt - INFO - State changed from 'recording' to 'inactive'
+2026-07-10 23:04:04.222 - RealTimeSTT: realtimestt - INFO - State changed from 'inactive' to 'transcribing'
+2026-07-10 23:04:04.222 - RealTimeSTT: realtimestt - DEBUG - Adding transcription request, no early transcription started
+2026-07-10 23:04:04.244 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:04.348 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:04.452 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:04.555 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:04.659 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:04.763 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:04.864 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:04.967 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:05.069 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:05.172 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:05.275 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:05.380 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:05.491 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:05.594 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:05.697 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:05.802 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:05.909 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:06.014 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:06.116 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:06.224 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:06.330 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:06.432 - RealTimeSTT: realtimestt - DEBUG - Receive from parent_transcription_pipe after sendiung transcription request, transcribe_count: 1
+2026-07-10 23:04:06.509 - RealTimeSTT: realtimestt - INFO - State changed from 'transcribing' to 'inactive'
+2026-07-10 23:04:06.510 - RealTimeSTT: realtimestt - DEBUG - Model base completed transcription in 2.29 seconds
+2026-07-10 23:04:08.594 - RealTimeSTT: realtimestt - INFO - Setting listen time
+2026-07-10 23:04:08.594 - RealTimeSTT: realtimestt - INFO - State changed from 'inactive' to 'listening'
+2026-07-10 23:04:08.594 - RealTimeSTT: realtimestt - DEBUG - Waiting for recording start
