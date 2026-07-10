@@ -96,6 +96,7 @@ defaults:
     # Which provider `assistant chat` (and later the agent) uses by default.
     # Switching providers is an edit here - never a code change.
     default: groq  # was anthropic; no ANTHROPIC_API_KEY set, and Groq is fast + present
+    fallback: gemini  # retried once when groq fails retryably (e.g. free-tier daily token cap)
     providers:
       anthropic:
         type: anthropic

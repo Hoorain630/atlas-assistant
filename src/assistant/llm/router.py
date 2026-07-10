@@ -84,16 +84,51 @@ class ModelRouter:
         tools: Sequence[ToolSpec] = (),
         max_tokens: int | None = None,
     ) -> ChatResult:
-        """Non-streaming completion via the selected provider."""
+        """Non-streaming completion via the selected provider.
+
+        If the request fails retryably (rate limit / timeout / 5xx) and
+        ``llm.fallback`` names a different, usable provider, the request is
+        retried once there. (Streaming has no failover - chunks may already
+        have been consumed by the caller.)
+        """
         selected = self.provider(provider)
         started = perf_counter()
         try:
             result = await selected.generate(messages, tools=tools, max_tokens=max_tokens)
         except ProviderError as exc:
             await self._report_failure(selected, exc)
-            raise
+            fallback = self._fallback_for(selected, exc)
+            if fallback is None:
+                raise
+            logger.warning(
+                "Provider '{}' failed retryably ({}); failing over to '{}'",
+                selected.name,
+                str(exc)[:120],
+                fallback.name,
+            )
+            started = perf_counter()
+            try:
+                result = await fallback.generate(messages, tools=tools, max_tokens=max_tokens)
+            except ProviderError as exc2:
+                await self._report_failure(fallback, exc2)
+                raise
+            await self._report_success(fallback, result.usage, started, streamed=False)
+            return result
         await self._report_success(selected, result.usage, started, streamed=False)
         return result
+
+    def _fallback_for(self, failed: LLMProvider, exc: ProviderError) -> LLMProvider | None:
+        """The failover provider for this failure, or None."""
+        name = self._settings.fallback
+        if name is None or not exc.retryable or name == failed.name:
+            return None
+        try:
+            return self.provider(name)
+        except ConfigurationError:
+            logger.opt(exception=True).warning(
+                "llm.fallback '{}' is not usable (missing key?); not failing over", name
+            )
+            return None
 
     async def stream(
         self,

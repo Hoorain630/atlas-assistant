@@ -109,6 +109,15 @@ class StreamingVoiceLoop:
             self._emit("(interrupted)")
             await self._publish_state("interrupted")
         await self._publish_state("idle")
+        # Follow-up window: keep listening briefly so the user can answer back
+        # without repeating the wake word (and a barge-in IS the user talking).
+        self._wakeup_listener()
+
+    def _wakeup_listener(self) -> None:
+        wakeup = getattr(self._listener, "wakeup", None)
+        if callable(wakeup):
+            with contextlib.suppress(Exception):
+                wakeup()
 
     async def _speak(self, text: str) -> bool:
         stop = threading.Event()

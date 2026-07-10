@@ -96,6 +96,10 @@ class LLMSettings(BaseModel):
     """The ``llm`` configuration section."""
 
     default: str = "anthropic"
+    fallback: str | None = None
+    """Provider to retry on when a request fails retryably (rate limit,
+    timeout, 5xx) - e.g. groq's free tier hitting its daily token cap fails
+    over to gemini. None disables failover."""
     providers: dict[str, LLMProviderSettings] = Field(default_factory=_default_llm_providers)
 
     @model_validator(mode="after")
@@ -104,6 +108,11 @@ class LLMSettings(BaseModel):
             available = ", ".join(sorted(self.providers)) or "(none)"
             raise ValueError(
                 f"llm.default is {self.default!r} but configured providers are: {available}"
+            )
+        if self.fallback is not None and self.fallback not in self.providers:
+            available = ", ".join(sorted(self.providers)) or "(none)"
+            raise ValueError(
+                f"llm.fallback is {self.fallback!r} but configured providers are: {available}"
             )
         return self
 
@@ -306,6 +315,10 @@ class VoiceSettings(BaseModel):
 
     silence_after_speech: float = Field(default=0.7, gt=0)
     """Seconds of silence (VAD) that end an utterance and stop recording."""
+
+    follow_up_window: float = Field(default=6.0, ge=0.0)
+    """Seconds after a reply during which you can speak a follow-up WITHOUT
+    repeating the wake word. 0 disables (wake word required every turn)."""
 
     in_desktop: bool = True
     """Run the hands-free wake-word loop inside ``assistant desktop`` too.

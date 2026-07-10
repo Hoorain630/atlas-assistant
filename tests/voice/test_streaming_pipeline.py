@@ -18,10 +18,14 @@ class FakeListener:
     def __init__(self, transcripts: list[str]) -> None:
         self._transcripts = list(transcripts)
         self.shutdown_called = False
+        self.wakeups = 0
 
     async def listen(self, on_partial: Callable[[str], None]) -> str:
         on_partial("partial guess...")
         return self._transcripts.pop(0) if self._transcripts else ""
+
+    def wakeup(self) -> None:
+        self.wakeups += 1
 
     def shutdown(self) -> None:
         self.shutdown_called = True
@@ -112,6 +116,31 @@ async def test_interruption_is_reported() -> None:
     await loop.process_once()
 
     assert any("interrupted" in e for e in events)
+
+
+async def test_follow_up_window_opens_after_reply() -> None:
+    loop, parts, _events = _loop()
+    await loop.process_once()
+    assert parts["listener"].wakeups == 1  # no wake word needed for a follow-up
+
+
+async def test_follow_up_window_opens_after_barge_in() -> None:
+    # An interruption means the user is already talking - keep listening.
+    loop, parts, _events = _loop(speaker=FakeSpeaker(completed=False))
+    await loop.process_once()
+    assert parts["listener"].wakeups == 1
+
+
+async def test_no_follow_up_window_when_nothing_was_said() -> None:
+    loop, parts, _events = _loop(listener=FakeListener([""]))
+    await loop.process_once()
+    assert parts["listener"].wakeups == 0  # empty catch -> back to wake-gated
+
+    loop2, parts2, _e = _loop(
+        responder=FakeResponder(error=ProviderError("no credits", provider="x"))
+    )
+    await loop2.process_once()
+    assert parts2["listener"].wakeups == 0  # failed turn -> no window
 
 
 async def test_empty_transcript_skips_turn() -> None:

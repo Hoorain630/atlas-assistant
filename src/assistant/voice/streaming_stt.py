@@ -48,6 +48,7 @@ class SpeechListener(Protocol):
     """Blocks until one wake-word-gated utterance; streams partials meanwhile."""
 
     async def listen(self, on_partial: Callable[[str], None]) -> str: ...
+    def wakeup(self) -> None: ...
     def shutdown(self) -> None: ...
 
 
@@ -122,6 +123,9 @@ class RealtimeSttListener:
                 realtime_model_type=self._voice.stt_realtime_model,
                 on_realtime_transcription_update=self._forward_partial,
                 post_speech_silence_duration=self._voice.silence_after_speech,
+                # After wakeup() (the follow-up window) this bounds how long we
+                # wait for speech before reverting to wake-word gating.
+                wake_word_timeout=self._voice.follow_up_window or 5.0,
                 spinner=False,
                 use_microphone=True,
                 level=logging.WARNING,
@@ -142,6 +146,18 @@ class RealtimeSttListener:
         except Exception as exc:
             raise VoiceError(f"streaming transcription failed: {exc}") from exc
         return (text or "").strip()
+
+    def wakeup(self) -> None:
+        """Open the follow-up window: listen as if the wake word was spoken.
+
+        Called after a reply so the user can answer back without re-waking.
+        No-op when disabled (follow_up_window: 0) or before start().
+        """
+        if self._voice.follow_up_window <= 0 or self._recorder is None:
+            return
+        with _suppress():
+            self._recorder.wakeup()
+            logger.debug("follow-up window open ({}s)", self._voice.follow_up_window)
 
     def shutdown(self) -> None:
         if self._recorder is not None:
