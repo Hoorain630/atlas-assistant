@@ -320,6 +320,28 @@ QPushButton#action-btn:hover {{
     background: {_rgba(p.accent_surface)}; border: 1px solid {_rgba(p.accent)};
 }}
 QLabel#action-label {{ font-size: 11px; color: {_rgba(p.subtext)}; }}
+
+/* --- confirmation dialog --- */
+QLabel#confirm-risk {{
+    background: {_rgba(p.accent_surface)}; color: {_rgba(p.text)};
+    border-radius: 8px; padding: 3px 10px; font-size: 11px; font-weight: 700;
+    letter-spacing: 1px;
+}}
+QLabel#confirm-danger {{
+    background: {_rgba(p.danger)}; color: white;
+    border-radius: 8px; padding: 3px 10px; font-size: 11px; font-weight: 700;
+    letter-spacing: 1px;
+}}
+QLabel#confirm-params {{
+    background: {_rgba(p.raised)}; border: 1px solid {_rgba(p.border)};
+    border-radius: 10px; padding: 8px 10px;
+    font-family: 'Cascadia Code', 'Consolas', monospace; font-size: 12px;
+}}
+QPushButton#confirm-allow-danger {{
+    background: transparent; border: 1px solid {_rgba(p.danger)};
+    color: {_rgba(p.danger)}; border-radius: 12px; padding: 8px 16px;
+}}
+QPushButton#confirm-allow-danger:hover {{ background: {_rgba(p.danger)}; color: white; }}
 """
 
 

@@ -94,7 +94,9 @@ Ask a trivial question and confirm a real answer (not an error). Repeat per prov
 |---|---|---|---|
 | 6.1 | `assistant spotify-login` (after storing client id/secret) | browser OAuth, refresh token stored; "play/pause/next" works (Premium + active device) | ☐ |
 | 6.2 | `assistant gcal-login` | browser OAuth; "what's on my calendar" / "sync my calendar" works | ☐ |
-| 6.3 | Ask the assistant to delete a file / shut down | **confirmation gate** blocks it in the console (or fails closed in GUI, no confirmer) | ☐ |
+| 6.3 | Ask the assistant to delete a file / shut down (console) | **confirmation gate** prompts y/n; anything but yes blocks it | ☐ |
+| 6.4 | Same request in `assistant desktop` | an **approval dialog** appears (risk badge, argument preview); Deny/Esc/close blocks; Allow runs it | ☐ |
+| 6.5 | Ignore the GUI dialog until the timeout | the action is **denied automatically** (fail-closed), dialog disappears, app keeps working | ☐ |
 
 ---
 

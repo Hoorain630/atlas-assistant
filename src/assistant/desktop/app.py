@@ -20,6 +20,7 @@ from assistant.desktop.home_data import HomeData
 from assistant.ui import theme
 from assistant.ui.widgets.atlas_window import AtlasWindow
 from assistant.ui.widgets.bubble import AssistantBubble
+from assistant.ui.widgets.confirm_dialog import QtConfirmer
 
 
 def run_desktop(
@@ -45,8 +46,9 @@ def run_desktop(
 
 async def _amain(*, profile: str | None, debug: bool | None, provider: str | None) -> None:
     container = await Container.create(profile=profile, debug=debug, quiet_console=True)
-    # No confirmer is wired in the GUI yet, so confirm/dangerous tool calls
-    # fail closed (denied). A GUI approval dialog is the next step.
+    # Risky (confirm/dangerous) tool calls pause on a GUI approval dialog;
+    # timeouts, Esc, or closing the dialog deny (the registry stays fail-closed).
+    container.plugins.set_confirmer(QtConfirmer())
     pipeline = build_pipeline(container, provider=provider)
     pipeline.start()
     bridge = UiBridge(container.bus, pipeline)
