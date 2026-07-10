@@ -32,6 +32,7 @@ class UiBridge(QObject):
     voiceStateChanged = Signal(str)
     notification = Signal(str, str)  # title, body - real reminders/alarms/timers
     pomodoroPhase = Signal(str)      # status text for the Focus page
+    ttsLevel = Signal(float)         # live TTS playback level (0..1) for the orb ring
 
     def __init__(self, bus: EventBus, pipeline: _Pipeline) -> None:
         super().__init__()

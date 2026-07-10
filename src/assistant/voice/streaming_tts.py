@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import threading
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any, Protocol
 
 from loguru import logger
@@ -71,12 +71,39 @@ def decode_chunk(data_b64: str) -> Any:
     return np.frombuffer(raw, dtype=np.float32)
 
 
-class CartesiaStreamingSpeaker:
-    """Streaming TTS: SSE audio chunks played as they arrive, interruptible."""
+def block_level(block: Any, *, gain: float = 3.0) -> float:
+    """RMS level of one playback block, scaled to 0..1. Pure/testable.
 
-    def __init__(self, *, api_key: str, voice: VoiceSettings) -> None:
+    Feeds the orb's audio-reactive speaking ring with what is actually
+    coming out of the speaker.
+    """
+    import numpy as np
+
+    if block is None or getattr(block, "size", 0) == 0:
+        return 0.0
+    level = float(np.sqrt(np.mean(np.square(block, dtype=np.float64)))) * gain
+    return 0.0 if level < 0.0 else 1.0 if level > 1.0 else level
+
+
+class CartesiaStreamingSpeaker:
+    """Streaming TTS: SSE audio chunks played as they arrive, interruptible.
+
+    ``level_callback`` (optional) receives a 0..1 RMS level per playback block
+    for live visualizers (the orb's speaking ring). It is called from the
+    playback worker thread - keep it cheap and thread-safe (emitting a Qt
+    signal is fine; Qt queues it to the GUI thread).
+    """
+
+    def __init__(
+        self,
+        *,
+        api_key: str,
+        voice: VoiceSettings,
+        level_callback: Callable[[float], None] | None = None,
+    ) -> None:
         self._api_key = api_key
         self._voice = voice
+        self._level_callback = level_callback
         self._client: Any = None
 
     async def speak(
@@ -144,6 +171,9 @@ class CartesiaStreamingSpeaker:
                         if reference is not None:
                             # Feed the AEC exactly what goes to the speaker.
                             reference.push(block)
+                        if self._level_callback is not None:
+                            with _suppress():  # a visualizer bug must not kill TTS
+                                self._level_callback(block_level(block))
                         out.write(block.reshape(-1, 1))
                     if not completed:
                         break

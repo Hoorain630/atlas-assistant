@@ -9,6 +9,7 @@ the agent pipeline; the sidebar switches pages; cards show real data only.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 
 from loguru import logger
 
@@ -17,6 +18,7 @@ from assistant.core.container import Container
 from assistant.desktop.admin_data import AdminData
 from assistant.desktop.bridge import UiBridge
 from assistant.desktop.home_data import HomeData
+from assistant.desktop.voice_runner import DesktopVoice, start_desktop_voice
 from assistant.ui import theme
 from assistant.ui.widgets.atlas_window import AtlasWindow
 from assistant.ui.widgets.bubble import AssistantBubble
@@ -64,6 +66,7 @@ async def _amain(*, profile: str | None, debug: bool | None, provider: str | Non
     bridge.voiceStateChanged.connect(bubble.set_state)
     bridge.notification.connect(window.notify)
     bridge.pomodoroPhase.connect(window.set_focus_status)
+    bridge.ttsLevel.connect(window.set_amplitude)  # live TTS level -> orb ring
     window.submitted.connect(bridge.send)
 
     def show_window() -> None:
@@ -85,11 +88,28 @@ async def _amain(*, profile: str | None, debug: bool | None, provider: str | Non
     quit_event = asyncio.Event()
     bubble.quitRequested.connect(quit_event.set)
 
+    # Hands-free voice starts in the background (wake-word/Whisper model load
+    # takes seconds and must not block the UI); text-only if unavailable.
+    voice_holder: dict[str, DesktopVoice | None] = {"voice": None}
+
+    async def boot_voice() -> None:
+        voice_holder["voice"] = await start_desktop_voice(container, pipeline, bridge)
+        if voice_holder["voice"] is not None:
+            words = " / ".join(f"“{w}”" for w in voice_holder["voice"].wake_words)
+            bridge.notification.emit("Voice ready", f"Say {words} to talk to Atlas.")
+
+    voice_task = asyncio.ensure_future(boot_voice())
+
     bubble.show()  # start collapsed as a floating launcher
     logger.info("Desktop shell ready (Atlas light theme)")
     try:
         await quit_event.wait()
     finally:
+        voice_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await voice_task
+        if voice_holder["voice"] is not None:
+            await voice_holder["voice"].aclose()
         bridge.close()
         pipeline.stop()
         await container.aclose()

@@ -85,6 +85,9 @@ Ask a trivial question and confirm a real answer (not an error). Repeat per prov
 | 5.5 | Confirm it does **not** self-interrupt on its own TTS (AEC working) | keeps speaking its full reply when you're silent | ☐ |
 | 5.6 | Remove/disable the AEC backend | falls back to `barge_in: false` with a clear log, **no crash** | ☐ |
 | 5.7 | Optional: Porcupine engine + `PICOVOICE_ACCESS_KEY` | wakes on built-in "jarvis"/"computer" | ☐ |
+| 5.8 | **Desktop voice:** `assistant desktop` (voice-streaming extra + ffmpeg + Cartesia key installed) | "Voice ready — say *hey jarvis*" notification appears after model load | ☐ |
+| 5.9 | With the window open, say "hey jarvis", then a request | transcript + reply appear in the chat panel; the reply is spoken; the **orb ring moves with the actual TTS audio** | ☐ |
+| 5.10 | Without the voice extras installed, `assistant desktop` | "Voice unavailable" notification; app runs text-only, no crash | ☐ |
 
 ---
 

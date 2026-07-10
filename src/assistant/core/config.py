@@ -303,6 +303,11 @@ class VoiceSettings(BaseModel):
     silence_after_speech: float = Field(default=0.7, gt=0)
     """Seconds of silence (VAD) that end an utterance and stop recording."""
 
+    in_desktop: bool = True
+    """Run the hands-free wake-word loop inside ``assistant desktop`` too.
+    The mic is only processed locally (wake word + VAD + Whisper all run
+    on-device); set false to keep the desktop app text-only."""
+
     barge_in: bool = True
     """Stop TTS playback immediately when the user starts talking. Requires
     an AEC backend; if none is available, barge-in disables itself (behaves
