@@ -13,6 +13,7 @@ from typing import Any
 from loguru import logger
 
 from assistant.agents.base import SpecialistAgent
+from assistant.agents.history import CONTEXT_KEY, context_block
 from assistant.core.bus import EventBus
 from assistant.llm.router import ModelRouter
 from assistant.llm.types import ChatMessage
@@ -47,11 +48,18 @@ class ResearchAgent(SpecialistAgent):
     async def handle(self, instruction: str, context: dict[str, Any], turn_id: str) -> str:
         if self._engine is not None:
             try:
+                # NOTE: the engine searches the literal instruction - an
+                # elliptical follow-up ("and tomorrow?") searches poorly; query
+                # rewriting from history is a future step.
                 return await self._engine.research(instruction)
             except WebError as exc:
                 logger.warning("Research engine unavailable ({}); using model knowledge", exc)
+        system = _FALLBACK_PROMPT
+        history = str(context.get(CONTEXT_KEY, ""))
+        if history:
+            system += context_block(history)
         result = await self._router.generate(
-            [ChatMessage.system(_FALLBACK_PROMPT), ChatMessage.user(instruction)],
+            [ChatMessage.system(system), ChatMessage.user(instruction)],
             provider=self._provider,
             max_tokens=self._max_tokens,
         )

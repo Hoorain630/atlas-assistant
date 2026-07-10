@@ -24,6 +24,7 @@ from assistant.agents.events import (
     TurnCompleted,
     UtteranceReceived,
 )
+from assistant.agents.history import CONTEXT_KEY, TurnHistory, context_block
 from assistant.core.bus import EventBus
 from assistant.llm.errors import ProviderError
 from assistant.llm.router import ModelRouter
@@ -71,11 +72,23 @@ class Classifier(Protocol):
 
 
 class LLMClassifier:
-    """Intent classification via the LLM, returning a routed :class:`Route`."""
+    """Intent classification via the LLM, returning a routed :class:`Route`.
 
-    def __init__(self, router: ModelRouter, *, provider: str | None = None) -> None:
+    With a shared :class:`TurnHistory`, recent turns are included so elliptical
+    follow-ups ("and tomorrow?") classify by what they refer to, not by their
+    literal words.
+    """
+
+    def __init__(
+        self,
+        router: ModelRouter,
+        *,
+        provider: str | None = None,
+        history: TurnHistory | None = None,
+    ) -> None:
         self._router = router
         self._provider = provider
+        self._history = history
         catalog = "\n".join(f"- {name}: {desc}" for name, desc in AGENT_CATALOG.items())
         self._system = (
             "You are the routing coordinator for a Windows AI assistant. Classify the "
@@ -86,7 +99,10 @@ class LLMClassifier:
         )
 
     async def classify(self, text: str) -> Route:
-        messages = [ChatMessage.system(self._system), ChatMessage.user(text)]
+        system = self._system
+        if self._history is not None and not self._history.is_empty:
+            system += context_block(self._history.render())
+        messages = [ChatMessage.system(system), ChatMessage.user(text)]
         try:
             result = await self._router.generate(
                 messages, provider=self._provider, max_tokens=150
@@ -122,11 +138,17 @@ class CoordinatorAgent(Agent):
     name = "coordinator"
 
     def __init__(
-        self, bus: EventBus, classifier: Classifier, *, task_timeout: float = 90.0
+        self,
+        bus: EventBus,
+        classifier: Classifier,
+        *,
+        task_timeout: float = 90.0,
+        history: TurnHistory | None = None,
     ) -> None:
         super().__init__(bus)
         self._classifier = classifier
         self._timeout = task_timeout
+        self._history = history
         self._awaiter = Awaiter()
 
     def _subscribe(self) -> None:
@@ -146,6 +168,10 @@ class CoordinatorAgent(Agent):
         )
         logger.info("Routed turn to '{}' ({})", route.agent, route.reason)
 
+        context: dict[str, str] = {}
+        if self._history is not None and not self._history.is_empty:
+            context[CONTEXT_KEY] = self._history.render()
+
         task_id = new_id()
         future = self._awaiter.expect(task_id)
         await self.bus.publish(
@@ -154,6 +180,7 @@ class CoordinatorAgent(Agent):
                 task_id=task_id,
                 agent=route.agent,
                 instruction=event.text,
+                context=context,
             )
         )
         try:

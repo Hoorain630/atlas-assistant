@@ -16,6 +16,7 @@ from assistant.agents.base import Agent, Awaiter, new_id
 from assistant.agents.coordinator import CoordinatorAgent, LLMClassifier
 from assistant.agents.events import TurnCompleted, UtteranceReceived
 from assistant.agents.execution import ExecutionAgent
+from assistant.agents.history import TurnHistory
 from assistant.agents.memory import MemoryAgent
 from assistant.agents.reasoning import LLMPlanner, ReasoningAgent
 from assistant.agents.research import ResearchAgent
@@ -37,11 +38,13 @@ class AgentPipeline:
         *,
         voice_agent: VoiceAgent | None = None,
         turn_timeout: float = 120.0,
+        history: TurnHistory | None = None,
     ) -> None:
         self._bus = bus
         self._agents = agents
         self._voice = voice_agent
         self._timeout = turn_timeout
+        self._history = history
         self._awaiter = Awaiter()
         self._subscription: Subscription | None = None
 
@@ -75,6 +78,8 @@ class AgentPipeline:
             self._awaiter.resolve(turn_id, None)
             logger.warning("Turn {} timed out after {}s", turn_id, self._timeout)
             return "[pipeline] sorry, that took too long and timed out."
+        if self._history is not None:
+            self._history.record(utterance, completed.text)  # context for follow-ups
         return completed.text
 
     async def _on_turn(self, event: TurnCompleted) -> None:
@@ -85,7 +90,11 @@ def build_pipeline(container: Container, *, provider: str | None = None) -> Agen
     """Construct the full agent pipeline from container capabilities."""
     bus = container.bus
     router = container.llm
-    classifier = LLMClassifier(router, provider=provider)
+    # Shared conversational context: the pipeline records each turn, the
+    # classifier routes follow-ups by what they refer to, and the coordinator
+    # hands the transcript to specialists via TaskDispatched.context.
+    history = TurnHistory()
+    classifier = LLMClassifier(router, provider=provider, history=history)
     planner = LLMPlanner(router, provider=provider)
 
     research_engine = ResearchEngine(
@@ -98,7 +107,7 @@ def build_pipeline(container: Container, *, provider: str | None = None) -> Agen
 
     voice = VoiceAgent(bus)
     agents: list[Agent] = [
-        CoordinatorAgent(bus, classifier),
+        CoordinatorAgent(bus, classifier, history=history),
         ExecutionAgent(bus, router=router, registry=container.plugins, provider=provider),
         ResearchAgent(bus, router=router, engine=research_engine, provider=provider),
         VisionAgent(bus, registry=container.plugins),
@@ -106,4 +115,4 @@ def build_pipeline(container: Container, *, provider: str | None = None) -> Agen
         ReasoningAgent(bus, planner),
         voice,
     ]
-    return AgentPipeline(bus, agents, voice_agent=voice)
+    return AgentPipeline(bus, agents, voice_agent=voice, history=history)

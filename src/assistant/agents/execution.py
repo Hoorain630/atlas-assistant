@@ -13,6 +13,7 @@ from typing import Any
 from loguru import logger
 
 from assistant.agents.base import SpecialistAgent
+from assistant.agents.history import CONTEXT_KEY, context_block
 from assistant.core.bus import EventBus
 from assistant.llm.errors import ProviderError
 from assistant.llm.router import ModelRouter
@@ -49,8 +50,12 @@ class ExecutionAgent(SpecialistAgent):
 
     async def handle(self, instruction: str, context: dict[str, Any], turn_id: str) -> str:
         tools: tuple[ToolSpec, ...] = self._registry.tool_specs()
+        system = _SYSTEM_PROMPT
+        history = str(context.get(CONTEXT_KEY, ""))
+        if history:
+            system += context_block(history)
         messages: list[ChatMessage] = [
-            ChatMessage.system(_SYSTEM_PROMPT),
+            ChatMessage.system(system),
             ChatMessage.user(instruction),
         ]
         rounds = 0

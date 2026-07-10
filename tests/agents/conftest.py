@@ -44,9 +44,11 @@ class RecordingAgent(SpecialistAgent):
         self.name = name
         self._output = output
         self.calls: list[str] = []
+        self.contexts: list[dict[str, Any]] = []
 
     async def handle(self, instruction: str, context: dict[str, Any], turn_id: str) -> str:
         self.calls.append(instruction)
+        self.contexts.append(dict(context))
         return f"[{self.name}] {self._output}"
 
 
