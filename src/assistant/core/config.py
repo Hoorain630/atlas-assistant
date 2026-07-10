@@ -259,7 +259,11 @@ class VoiceSettings(BaseModel):
     """The ``voice`` configuration section (push-to-talk STT/TTS loop)."""
 
     # Speech-to-text (local Whisper via faster-whisper / CTranslate2).
-    stt_model: str = "small"          # tiny | base | small | medium | large-v3 | distil-*
+    stt_model: str = "base"           # tiny | base | small | medium | large-v3 | distil-*
+    stt_realtime_model: str = "tiny"
+    """Model for live partial transcripts in streaming mode. Runs continuously
+    while you speak, so keep it small - the final transcript still uses
+    ``stt_model``. Using one big model for both saturates a CPU."""
     stt_device: str = "cpu"           # cpu | cuda (cuda needs the CUDA/cuBLAS runtime)
     stt_compute_type: str = "int8"    # int8 (CPU) | float16 (GPU)
     stt_language: str | None = None   # None = auto-detect

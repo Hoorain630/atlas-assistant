@@ -40,7 +40,8 @@ defaults:
     provider:                   # provider for 'describe my screen' (blank = llm.default)
     max_pdf_pages: 50
   voice:
-    stt_model: small            # faster-whisper size: tiny|base|small|medium|large-v3
+    stt_model: base             # faster-whisper size: tiny|base|small|medium|large-v3
+    stt_realtime_model: tiny    # live partials only (runs continuously - keep small on CPU)
     stt_device: cpu             # cpu | cuda (cuda needs the CUDA/cuBLAS runtime installed)
     stt_compute_type: int8      # int8 (CPU) | float16 (GPU)
     stt_language:               # blank = auto-detect

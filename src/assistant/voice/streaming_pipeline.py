@@ -89,6 +89,9 @@ class StreamingVoiceLoop:
         transcript = await self._listener.listen(self._partial_sink)
         self._clear_partial_line()
         if not transcript:
+            # Woke but caught no speech (noise/echo or the user paused too
+            # long) - say so instead of silently going back to sleep.
+            self._emit("(didn't catch that - say the wake word and try again)")
             await self._publish_state("idle")
             return
         self._emit(f"you: {transcript}")

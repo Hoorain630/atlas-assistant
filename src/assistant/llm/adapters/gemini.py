@@ -7,7 +7,7 @@ Uses the unified Gen AI SDK - not the deprecated ``google-generativeai``.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Sequence
-from typing import Any
+from typing import Any, cast
 
 import httpx
 from google import genai
@@ -86,7 +86,10 @@ class GeminiAdapter:
         try:
             response = await self._client.aio.models.generate_content(
                 model=self.model,
-                contents=contents,
+                # cast: the SDK's contents union shifts with optional deps
+                # (PIL widens it), so list[Content] doesn't check identically
+                # in every environment.
+                contents=cast(Any, contents),
                 config=config,
             )
         except (genai_errors.APIError, httpx.HTTPError) as exc:
@@ -108,7 +111,7 @@ class GeminiAdapter:
         try:
             stream = await self._client.aio.models.generate_content_stream(
                 model=self.model,
-                contents=contents,
+                contents=cast(Any, contents),  # see generate() - env-dependent union
                 config=config,
             )
             async for chunk in stream:

@@ -95,8 +95,11 @@ async def _amain(*, profile: str | None, debug: bool | None, provider: str | Non
     async def boot_voice() -> None:
         voice_holder["voice"] = await start_desktop_voice(container, pipeline, bridge)
         if voice_holder["voice"] is not None:
-            words = " / ".join(f"“{w}”" for w in voice_holder["voice"].wake_words)
-            bridge.notification.emit("Voice ready", f"Say {words} to talk to Atlas.")
+            words = " / ".join(f"“hey {w}”" for w in voice_holder["voice"].wake_words)
+            bridge.notification.emit(
+                "Voice ready",
+                f"Start each request with {words} - e.g. “hey jarvis, what's the weather?”",
+            )
 
     voice_task = asyncio.ensure_future(boot_voice())
 

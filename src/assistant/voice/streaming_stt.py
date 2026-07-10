@@ -117,7 +117,9 @@ class RealtimeSttListener:
                 wake_words_sensitivity=self._voice.wake_word_sensitivity,
                 on_wakeword_detected=self._on_wake,
                 enable_realtime_transcription=True,
-                realtime_model_type=self._voice.stt_model,
+                # Partials run continuously - a big model here saturates a CPU
+                # (the final pass below still uses the full stt_model).
+                realtime_model_type=self._voice.stt_realtime_model,
                 on_realtime_transcription_update=self._forward_partial,
                 post_speech_silence_duration=self._voice.silence_after_speech,
                 spinner=False,

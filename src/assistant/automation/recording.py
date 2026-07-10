@@ -102,7 +102,7 @@ class ScreenRecorder:
                     }
                 )
                 width, height = int(monitor["width"]), int(monitor["height"])
-                fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+                fourcc = cv2.VideoWriter.fourcc(*"mp4v")  # stub-safe alias of VideoWriter_fourcc
                 writer = cv2.VideoWriter(path, fourcc, fps, (width, height))
                 if not writer.isOpened():
                     raise AutomationError("could not open the video writer", kind="backend_error")
